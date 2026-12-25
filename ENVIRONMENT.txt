@@ -1,0 +1,4 @@
+upstream: https://github.com/benjamin-recht/wizard-boxer
+commit: 5558cb86128446937cf6598e227ea4d23d478eb6
+python: Python 3.14.10
+platform: Linux 6.18.70, NixOS

@@ -1,0 +1,15 @@
+import sys; sys.path.insert(0, ".")
+import pandas as pd
+from era_cutoff.pool import build_pool, eligible
+pool = build_pool("data/raw", range(2000, 2022))
+pool.to_parquet("data/pool_all.parquet")
+e = eligible(pool)
+e.to_parquet("data/pool.parquet")
+print("all:", len(pool), "eligible:", len(e), "| withdrawn-flagged among eligible:", int(e.withdrawn.sum()))
+print("dropped by dup/len/revision:", len(pool) - len(e))
+print(e.groupby("year").size().to_dict())
+top = e.field.value_counts()
+print("\nfield shares overall (top 15):\n", (top / top.sum()).head(15).round(3).to_dict())
+sh = e[e.year.isin([2000, 2005, 2010, 2014, 2017, 2021])].pivot_table(index="field", columns="year", values="id", aggfunc="count", fill_value=0)
+sh = (sh / sh.sum()).round(3); print(sh.loc[top.index[:14]].to_string())
+print("\nn_words quantiles by year:"); print(e.groupby("year").n_words.quantile([.1,.25,.5,.75,.9]).unstack().loc[[2000,2005,2010,2014,2017,2021]].to_string())
