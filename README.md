@@ -37,7 +37,7 @@ We used two kinds of detector:
 **What we found.**
 - **Neural detector:** four years after its cutoff, the early detector flagged about **1 extra human abstract per 1,000**. The uncertainty was about as big as that, so we can't tell it from zero (the upper ends of the ranges are 4-5.5 per 1,000). By our pre-written rules: "no practically important effect" in
   the main setting, "inconclusive" in the secondary one. The gap did not reliably grow as the years got further from the cutoff.
-- **Word-counting detector:** somewhat larger effects: typically **2 to 3.5 extra per 1,000** (11 of 12 runs positive; one slightly negative), only sometimes clearly distinguishable from zero. The early-minus-control difference in its average "looks like AI" score grew steadily with distance from the cutoff (the negative controls reach about a third of that effect).
+- **Word-counting detector:** somewhat larger effects: often **2 to 3.5 extra per 1,000** (11 of 12 runs positive; one slightly negative), only sometimes clearly distinguishable from zero. The early-minus-control difference in its average "looks like AI" score grew steadily with distance from the cutoff (the negative controls reach about a third of that effect).
 - **Much of the drift looks like topic change.** In the word-counting detector, the words pushing newer text toward "AI" were largely machine-learning vocabulary ("deep", "training", "neural"), which fits computer-science papers changing a lot over these years. We did not test topic against style directly.
 
 **What this does not tell us.** Whether Pangram has the problem. Pangram is built on a language-model backbone and trained on much more varied text than ours, and it may include corrections for this kind of drift that we can't see. We also can't measure people who have started to write like chatbots since
@@ -87,8 +87,7 @@ means one of three distinct training samples (disjoint training documents, share
 
 ### Data and splits
 - **Source.** arXiv abstracts 2000-2021 ([open-index/open-arxiv](https://huggingface.co/datasets/open-index/open-arxiv)). Eligibility: 50-1,500
-  words; English (share of common English function words at least 0.15); not withdrawn; no duplicate text hash or id; **no arXiv version
-  created on or after 2022-11-01**. Year = year of the shard (equals first-version year for 99.6-100% of papers). Eligible pool: 1,729,028 papers.
+  words; English (share of common English function words at least 0.15); not withdrawn; no duplicate text hash or id; **no recorded arXiv version created on or after 2022-11-01** (the `update_date` metadata can still be later; see Limitations). Year = year of the shard (equals first-version year for 99.6-100% of papers). Eligible pool: 1,729,028 papers.
 - **Matching.** Every set is drawn per year with the same reference mix over 4 fields (physics, math, cs, other) x 4 length bins (word-count edges 104/143/190),
   where the reference mix is the equal-year-weighted 2010-2021 average, using largest-remainder allocation and seeded shuffles. Field and length can't pose as drift
   (raw data drift a lot: cs 1.5% in 2000 to 35% in 2021, median length 107 to 159 words).
@@ -144,7 +143,7 @@ Pangram may refresh its data; the calculation extrapolates from a 1% operating p
 ---
 
 ## Limitations
-- Stand-in detectors on arXiv abstracts. Pangram 4's model card describes a causal sparse mixture-of-experts backbone (size not stated); ours are a 149M-parameter encoder and a linear model, and Pangram's training data, cutoff and mining practices are only partly public, so we do not model them. Neither a positive nor a null result transfers directly.
+- Stand-in detectors on arXiv abstracts. Pangram 4's model card describes a causal sparse mixture-of-experts backbone (size not stated); ours are a 149M-parameter encoder and a linear model, and Pangram's training data, cutoff and mining practices are not stated on the model card, so we do not model them. Neither a positive nor a null result transfers directly.
 - ModernBERT's own pretraining text extends past 2017, shared by both arms but plausibly shrinking drift.
 - The measured drift is partly topic drift within computer science, not removed by matching on four coarse fields.
 - Effects are small and measured at a 1% operating point (about 100 events per test set). The 0.1% threshold results are all

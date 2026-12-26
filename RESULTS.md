@@ -21,7 +21,7 @@ calibration set. Intervals are 95%, from a paired paper bootstrap that also resa
 | Seed | 20260101 | 20260102 |
 
 Common to both: 8,000 human/AI pairs per model, 10,500 documents per held-out set, field x length matched to one
-reference mix, papers with any version on/after 2022-11-01 excluded, English only, AI "fresh" mirrors (title only) from
+reference mix, papers with any recorded version on/after 2022-11-01 excluded (`update_date` can still be later; see Limitations), English only, AI "fresh" mirrors (title only) from
 seven generators, ASCII folding of typography, no hard-negative mining. Reading rules were committed before scoring
 (`READING_RULES.md`, `READING_RULES_REP13.md`). Calibration has no 0.5 floor.
 
@@ -60,7 +60,7 @@ failed; replication: negative controls were fine but replicate 3 exceeds 0.5 pp 
   against B's 0.29-0.35; character n-grams carry about two thirds. The words that push 2021 text towards "AI" more in A than
   in B are machine-learning vocabulary (deep, training, tasks, neural, applications, framework) and paper phrasing
   (we propose, this work, our). Nothing Covid-related is near the top. The effect is diffuse: the top feature is about 1% of the
-  gap. So most of what we see looks like topic drift inside cs (not removed by matching on four coarse fields), not style.
+  gap. So most of what we see looks largely like topic drift inside cs (not removed by matching on four coarse fields); we did not test topic against style directly.
   Hypothesis only: A never saw such words in human text but the AI mirrors use them.
 
 ## What we can and cannot conclude
