@@ -9,7 +9,7 @@ An "era-cutoff" experiment on arXiv abstracts, using small stand-in detectors. *
 
 **Contents:** [Plain-language summary](#plain-language-summary) · [Results at a glance](#results-at-a-glance) ·
 [Technical summary](#technical-summary) · [Pangram scenario](#illustrative-scenario-what-if-this-effect-applied-to-pangram) ·
-[Code review](#code-review-and-sensitivity-checks) · [Limitations](#limitations) · [Pre-registration](#pre-registration-chronology) ·
+[Limitations](#limitations) · [Pre-registration](#pre-registration-chronology) ·
 [Reproduction notes](#reproduction-notes)
 
 ---
@@ -147,20 +147,6 @@ Pangram may refresh its data; the calculation extrapolates from a 1% operating p
 
 ---
 
-## Code review and sensitivity checks
-A code review (high effort) ran over `era_cutoff/`, `scripts/` and `tests/` before publishing. Findings and what they mean for the results:
-
-| Finding | Effect on results | Action |
-|---|---|---|
-| **Pool ignored arXiv `update_date`** (papers whose metadata was updated on or after 2022-11-01 stayed in): 5.2% of the 2021 pilot test set and 2.0% of its control's training set vs under 1% of the old sets. Their abstracts could in principle have been edited after ChatGPT. | Checked, **does not change any verdict**. Dropping those papers from the test sets (all four experiments, from saved scores) moves effects by at most about 0.05 pp and leaves every verdict unchanged. Re-running the pilot (masking on) with them removed from *everything*, training included: +0.26 (0.00, +0.49), +0.23 (-0.05, +0.40), +0.34 (+0.08, +0.59), still inconclusive. Not re-checked: training-side cleaning for the replication and neural runs. | Documented, pool code left as run so results match the code; `scripts/sensitivity_update_date.py`, `run_pilot.py --exclude-updated`. |
-| C grid tops out at 100, dev AUC saturated (about 0.999), so C is chosen at the edge. B3 got C=30 vs A3's 100 in the pilot. | Does not invalidate: in the clean re-run all models picked C=100 and replicate 3's effect was unchanged (+0.34 pp). | Limitation recorded. The grid was not extended. |
-| Pairs are dropped when a mirror is missing, so arms differ by about 0.3% in size. | Immaterial (a few dozen pairs); listed in the logs. | Limitation recorded. |
-| Mirror generator's "resume" would skip documents that failed on transient API errors. | None: all 780 rejected entries are quality rejections. | Fixed. |
-| Docstring, argument-parsing, `pipefail`, missing `torch` extra, missing FPR-branch test for `did_by_year` | None. | Fixed (29 tests pass). |
-| `withdrawn` regex also drops genuine abstracts containing "withdrawn"; rate varies by year (0.25% in 2000, 0.01% in 2021). | Tiny, not AI-related. | Documented, not changed. |
-
-Conclusion of the review: **no finding invalidates the results.** The checks are limited to the ones listed.
-
 ## Limitations
 - Stand-in detectors on arXiv abstracts; Pangram's data, size, architecture (a large causal mixture-of-experts model with adapters)
   and hard-negative mining differ. Neither a positive nor a null result transfers directly.
@@ -174,6 +160,7 @@ Conclusion of the review: **no finding invalidates the results.** The checks are
 - The scenario numbers rest on two unverified assumptions and extrapolate from a 1% to about a 0.004% operating point.
 - Cannot measure human writing that has itself become more chatbot-like after 2022.
 - One domain (arXiv abstracts), one detector family per experiment, one cutoff for the neural runs.
+- The paper pool keeps papers whose arXiv metadata (`update_date`) changed after 2022-11-01 (about 5% of the 2021 test set). Dropping them from the test sets changes effects by at most about 0.05 pp and no verdict (`scripts/sensitivity_update_date.py`).
 
 ## Pre-registration (chronology)
 Rules and design were committed before the corresponding scoring: [READING_RULES.md](READING_RULES.md) (`9648f9f`), pipeline freeze (`ff67099`),
