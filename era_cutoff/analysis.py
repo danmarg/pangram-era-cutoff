@@ -66,3 +66,45 @@ def did_effect(cal, old, new, fpr: float = 0.01, n_boot: int = 2000, seed: int =
             draws[k][b] = e[k]
     ci = {k: (point[k], *np.percentile(draws[k], [2.5, 97.5])) for k in draws}
     return {"cells": point_cells, "effect": ci, "fpr_target": fpr}
+
+
+def did_by_year(cal, old, years: dict, fpr: float = 0.01, n_boot: int = 2000, seed: int = 0):
+    """Per-year DiD against a common old set, plus the slope of the effect across years.
+
+    cal, old: {"A": scores, "B": scores}; years: {year: {"A": scores, "B": scores}} (A and B paired within each set).
+    effect_y = [A(y) - A(old)] - [B(y) - B(old)] for fpr and standardised log-odds; slope = OLS slope of effect_y on year
+    (effect units per year). Returns {metric: {"by_year": {y: (est, lo95, hi95)}, "slope": (est, lo95, hi95)}}.
+    """
+    cal, old = ({m: np.asarray(d[m], float) for m in "AB"} for d in (cal, old))
+    years = {y: {m: np.asarray(d[m], float) for m in "AB"} for y, d in years.items()}
+    ys = sorted(years)
+    sizes = {"cal": len(cal["A"]), "old": len(old["A"]), **{y: len(years[y]["A"]) for y in ys}}
+
+    def stat(rows):
+        cell = {}
+        for m in "AB":
+            c = cal[m][rows["cal"]]
+            thr, sd = calibrate_threshold(c, fpr), c.std()
+            o = old[m][rows["old"]]
+            cell[m] = {"old": (fpr_at(o, thr), o.mean() / sd),
+                       **{y: (fpr_at(years[y][m][rows[y]], thr), years[y][m][rows[y]].mean() / sd) for y in ys}}
+        out = {}
+        for k, name in enumerate(("fpr", "logodds")):
+            e = np.array([(cell["A"][y][k] - cell["A"]["old"][k]) - (cell["B"][y][k] - cell["B"]["old"][k]) for y in ys])
+            out[name] = (e, float(np.polyfit(ys, e, 1)[0]))
+        return out
+
+    full = {k: np.arange(n) for k, n in sizes.items()}
+    point = stat(full)
+    rng = np.random.default_rng(seed)
+    draws = {n: ([], []) for n in point}
+    for _ in range(n_boot):
+        s = stat({k: rng.integers(0, n, n) for k, n in sizes.items()})
+        for n in s:
+            draws[n][0].append(s[n][0]); draws[n][1].append(s[n][1])
+    res = {}
+    for n in point:
+        arr, sl = np.array(draws[n][0]), np.array(draws[n][1])
+        res[n] = {"by_year": {y: (float(point[n][0][i]), *map(float, np.percentile(arr[:, i], [2.5, 97.5]))) for i, y in enumerate(ys)},
+                  "slope": (point[n][1], *map(float, np.percentile(sl, [2.5, 97.5])))}
+    return res

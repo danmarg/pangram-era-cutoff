@@ -84,3 +84,17 @@ def test_unpaired_lengths_rejected():
     old["B"] = old["B"][:-1]
     with pytest.raises(AssertionError):
         did_effect(cal, old, new, n_boot=5)
+
+
+def test_did_by_year_recovers_trend_and_null():
+    from era_cutoff.analysis import did_by_year
+    rng = np.random.default_rng(3)
+    n = 4000
+    def s(shift_a):
+        return {"A": rng.normal(0, 1, n) + shift_a, "B": rng.normal(0, 1, n)}
+    cal, old = s(0), s(0)
+    trend = did_by_year(cal, old, {2018: s(0.0), 2019: s(0.15), 2020: s(0.3), 2021: s(0.45)}, n_boot=200)
+    lo, hi = trend["logodds"]["slope"][1:]
+    assert lo > 0.05 and hi < 0.25                       # true slope 0.15 per year
+    null = did_by_year(cal, old, {y: s(0) for y in (2018, 2019, 2020, 2021)}, n_boot=200)
+    assert null["logodds"]["slope"][1] < 0 < null["logodds"]["slope"][2]
