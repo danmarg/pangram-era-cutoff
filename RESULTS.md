@@ -86,3 +86,71 @@ All 12 point estimates but one are positive, at about +0.2 to +0.35 pp on a 1% b
 `scripts/reproduce.sh` (tests, both split builders, all four scoring runs, top features). Mirrors come from paid API calls
 (about $13 in total for 65,000 mirrors) and are reused from `data/mirrors/fresh.jsonl`. Raw outputs: `data/results/`.
 Pinned upstream commit and package versions: `ENVIRONMENT.txt`, `requirements.lock.txt`.
+
+---
+
+# Part 2: year-by-year preview, neural (ModernBERT) experiment, and a scenario extrapolation
+
+Same wording applies: a positive result shows the recipe can create the bias, not that Pangram has it; a null from a replica
+does not clear Pangram.
+
+## Year-by-year BoW preview (`READING_RULES_YEARS.md`, exploratory sizing run)
+FPR effect at 1% by year (A 2010-17 vs B 2014-21, masking on, 10,000 abstracts per year): 2018 +0.12 to +0.17 pp, 2019 +0.09 to +0.16,
+2020 +0.20 to +0.26, 2021 +0.24 to +0.36; slopes +0.03 to +0.09 pp/yr; verdict inconclusive (masking on) and "no practically
+important trend" (off, by a hair). The standardised log-odds effect grows clearly with year (+0.015 SD in 2018 to +0.04-0.05 in 2021).
+
+## Neural experiment (`READING_RULES_NEURAL.md`, committed before scoring)
+E = ModernBERT-base fine-tuned on human text 2010-17, L = same recipe on 2014-21 (the pilot's A and B document sets and mirrors,
+8,000 pairs, 2 epochs, upstream recipe, seeds recorded in `runs/*/run.json`). 12 runs (2 arms x 2 masking x 3 samples) on one
+NVIDIA L4: about 11.4 min training plus about 10 min scoring per run, roughly 4.4 hours in total. Dev AUC about 1.000. Tests: pilot
+calibration and old-test sets (2016-17) and 20,000 abstracts for each of 2018-2021 (field x length matched).
+
+FPR effect at the 1% threshold, percentage points (95% interval):
+| Masking | Rep | 2018 | 2019 | 2020 | 2021 | Slope (pp/yr) |
+|---|---|---|---|---|---|---|
+| on | 1 | +0.24 (+0.01, +0.43) | +0.20 (-0.01, +0.42) | +0.15 (-0.09, +0.37) | +0.13 (-0.07, +0.39) | -0.04 |
+| on | 2 | +0.17 (-0.11, +0.34) | +0.03 (-0.21, +0.21) | +0.22 (-0.02, +0.45) | +0.14 (-0.10, +0.38) | +0.01 |
+| on | 3 | +0.04 (-0.20, +0.25) | +0.06 (-0.13, +0.30) | +0.25 (0.00, +0.50) | +0.13 (-0.13, +0.37) | +0.05 |
+| off | 1 | -0.03 (-0.20, +0.23) | +0.12 (-0.07, +0.36) | +0.08 (-0.12, +0.33) | +0.05 (-0.18, +0.30) | +0.02 |
+| off | 2 | +0.26 (+0.02, +0.46) | +0.18 (-0.03, +0.41) | +0.31 (+0.06, +0.50) | +0.30 (+0.06, +0.55) | +0.02 |
+| off | 3 | -0.02 (-0.23, +0.21) | +0.04 (-0.22, +0.27) | +0.14 (-0.11, +0.40) | +0.12 (-0.13, +0.37) | +0.05 |
+
+- **Masking on (primary): "no practically important effect".** Every 2021 interval is within +/-0.5 pp, every slope interval within
+  +/-0.15 pp per year, and all three negative controls (E_i vs E_j) cover zero. No cutoff effect (2021 intervals include zero in
+  all three) and no dose-response (slopes -0.04, +0.01, +0.05 pp/yr).
+- **Masking off (secondary): "inconclusive".** Replicate 2's 2021 interval reaches +0.55 pp, and one negative control
+  (E1 vs E3, 2021) excludes zero at -0.29 pp (-0.58, -0.05). That means differences between training samples alone can be
+  about as large as the effects measured, which the bootstrap (test-set noise only) does not capture.
+- **0.1% threshold (exploratory):** 2021 effects +0.02 to +0.05 pp, all intervals cover zero.
+- **Mean log-odds (exploratory):** 2021 effect +0.013 to +0.039 SD (on) and +0.020 to +0.049 SD (off), positive in all six runs,
+  with a clearly positive slope in only some (masking on: replicate 3 only; off: all three).
+- **Compared with BoW:** the neural effect is smaller and less consistent (2021: about +0.1 to +0.3 pp against +0.2 to +0.35 pp)
+  and does not grow reliably with year.
+- **Limits.** ModernBERT's own pretraining includes post-2017 text, shared by E and L but plausibly shrinking drift. One domain,
+  8,000 pairs, 1% operating point, one cutoff.
+
+## Scenario extrapolation to Pangram (`SCENARIO_METHOD.md`; EXPLORATORY and ILLUSTRATIVE; `scripts/scenario.py`)
+Method fixed before the neural E-vs-L results were examined. Assumptions the user asked for: (a) yearly language drift is
+roughly constant across 2013-2022 and 2022-2026; (b) Pangram corrects for drift, so a replica overstates its bias.
+These are not verified, and neither is a given. The result is a what-if, not a measured bound.
+
+- **Relative effect** rho = [E(2021)/E(old)] / [L(2021)/L(old)] FPR at the 1% threshold, 4 years after E's cutoff:
+  1.14 to 1.20 (masking on) and 1.04 to 1.35 (off); the intervals include 1.0 in five of six runs (replicate 2 with masking off:
+  1.35, 1.06 to 1.69).
+- **Applied to Pangram 4's baseline** (0.0041% = 41 of 1,000,000 English FineWeb human documents, 95% CI 0.0032-0.0050%, at its
+  production threshold; [model card](https://www.pangram.com/research/model-card/pangram-4)), scaled log-linearly by gap g years as
+  rho^(g/4):
+  | Gap | Scenario FPR (point, range over six runs) | Range of 95% intervals |
+  |---|---|---|
+  | 1 year | 0.0041 to 0.0044% | 0.0039 to 0.0047% |
+  | 2 years | 0.0042 to 0.0048% | 0.0038 to 0.0053% |
+  | 4 years | 0.0043 to 0.0055% | 0.0035 to 0.0069% |
+  | 8 years | 0.0044 to 0.0075% | 0.0029 to 0.0117% |
+  So under these assumptions the cutoff effect would add up to about 1.35x to Pangram's reported rate at four years (and about
+  1.8x at eight, from rho squared), with no effect distinguishable from zero in most runs. The additive pp effect measured at the
+  1% threshold cannot be carried to a 0.004% operating point and is not used.
+- **Why this is not an upper bound.** (b) is untested and the direction of the architecture and data gap is unknown; arXiv drift
+  is partly machine-learning topic drift that may differ elsewhere; Pangram may refresh its human data; the calculation uses a
+  1% operating point (about 100 events per set) and extrapolates to about 1 in 24,000; Pangram's baseline is on FineWeb, ours on
+  arXiv; and nothing here measures post-2022 human writing that has itself become more chatbot-like. If (b) holds and the replica is
+  in fact worse than Pangram, the figures above would be an upper end under these assumptions.
