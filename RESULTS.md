@@ -1,11 +1,10 @@
-# Era-cutoff experiment: results note (CPU phase, arXiv abstracts, bag-of-words detector)
+# Era-cutoff experiment: results note (arXiv abstracts; Part 1 bag-of-words, Part 2 neural)
 
 > **How to read this note.** The neural (ModernBERT) experiment in Part 2 is the main result. The bag-of-words runs in Part 1 use a far simpler detector than Pangram (word and letter-group counts, no context) and are reported because they were planned and run first; they are not evidence about Pangram. See `README.md`.
 
 
 **Read this first.** A positive result here shows that this training recipe can create the bias. It does not show that
-Pangram has it. A null result from a small model does not clear Pangram. Everything below is about a TF-IDF + logistic
-regression detector on arXiv abstracts.
+Pangram has it. A null result from a small model does not clear Pangram. Part 1 below is about a TF-IDF + logistic regression detector on arXiv abstracts; Part 2 covers a ModernBERT detector.
 
 ## Question and design
 If a detector's human training text stops at year X, does it wrongly flag more human text written about four years later?
@@ -38,7 +37,7 @@ seven generators, ASCII folding of typography, no hard-negative mining. Reading 
 "Cutoff effect" needed all three intervals above zero; no run met it. "No practically important effect" needed all three
 inside +/-0.5 pp and a working control; no run met it (pilot: replicate 3 reaches +0.6 pp and the positive control
 failed; replication: negative controls were fine but replicate 3 exceeds 0.5 pp with masking off).
-All 12 point estimates but one are positive, at about +0.2 to +0.35 pp on a 1% baseline.
+11 of 12 point estimates are positive (range -0.07 to +0.35 pp on a 1% baseline).
 
 **Controls.**
 - Positive control (pilot, trained 2000-05, one replicate): +0.25 pp (-0.02, +0.58) on, +0.29 (-0.04, +0.58) off. Interval
@@ -50,10 +49,10 @@ All 12 point estimates but one are positive, at about +0.2 to +0.35 pp on a 1% b
 ## Exploratory results (not used for verdicts)
 - **Mean log-odds effect, standardised by each model's calibration SD:** positive in all 12 comparisons, intervals above zero.
   Pilot +0.032 to +0.045 SD (positive control +0.082); replication +0.039 to +0.050 SD. Negative controls: -0.003 to +0.013
-  (pilot) and +0.003 to +0.010 (replication), i.e. roughly a quarter of the effect or less. The bootstrap captures
+  (pilot) and +0.003 to +0.010 (replication), i.e. up to about a third of the effect. The bootstrap captures
   test-set noise only, not variation between training samples, so these intervals understate the uncertainty; the
   replicates are the better guide, and they agree.
-- **0.1% threshold:** effects +0.0 to +0.11 pp, every interval covers zero (few events).
+- **0.1% threshold:** effects -0.03 to +0.11 pp, every interval covers zero (few events).
 - **AI recall at the 1% threshold:** 0.988-0.997 for every model in every period; no clear A/B difference. 0.8% (pilot)
   to 1.5% (replication) of pairs lack a mirror and are dropped; these are mostly very short abstracts.
 - **Harder text, not only cutoff:** in the pilot both A and B flag more 2021 text than 2016-17 text (B alone: about 0.9% to 1.3%).
@@ -67,9 +66,9 @@ All 12 point estimates but one are positive, at about +0.2 to +0.35 pp on a 1% b
 
 ## What we can and cannot conclude
 - A cutoff effect on the mean score is small but consistent across two experiments, two cutoffs, both masking settings and
-  six training samples. At the 1% FPR threshold it is about 0.2-0.3 extra false positives per 100 human abstracts, and only
+  six training samples. At the 1% FPR threshold it is about 0.2-0.3 extra false positives per 100 human abstracts in most runs (range -0.07 to +0.35 pp), and only
   sometimes distinguishable from zero.
-- The replication without Covid-era text did not change the picture, so Covid vocabulary is not the explanation.
+- The replication without Covid-era text did not change the picture, so Covid-era vocabulary is unlikely to be the main explanation.
 - This does not show that Pangram has an era-cutoff bias, and does not clear it either. Pangram is a neural model trained
   on much more varied text; arXiv abstracts may not generalise to blogs or essays; and this design cannot measure people
   starting to write like chatbots.
@@ -83,7 +82,7 @@ All 12 point estimates but one are positive, at about +0.2 to +0.35 pp on a 1% b
 - ASCII folding and the English filter were added after the reading rules were committed, before any scoring.
 - The replication's B' models are the pilot's A models, so those are reused as a control; the two experiments are not pooled.
 - Calibration/test thresholds are single sets per experiment; only the training sample is replicated.
-- ModernBERT, dated blogs/essays and verified 2025-26 human text are untested.
+- Dated blogs/essays and verified 2025-26 human text are untested (ModernBERT is tested in Part 2).
 
 ## Reproduce
 `scripts/reproduce.sh` (tests, both split builders, all four scoring runs, top features). Mirrors come from paid API calls
@@ -124,9 +123,10 @@ FPR effect at the 1% threshold, percentage points (95% interval):
 - **Masking off (secondary): "inconclusive".** Replicate 2's 2021 interval reaches +0.55 pp, and one negative control
   (E1 vs E3, 2021) excludes zero at -0.29 pp (-0.58, -0.05). That means differences between training samples alone can be
   about as large as the effects measured, which the bootstrap (test-set noise only) does not capture.
-- **0.1% threshold (exploratory):** 2021 effects +0.02 to +0.05 pp, all intervals cover zero.
+- **0.1% threshold (exploratory):** 2021 effects -0.015 to +0.05 pp, all intervals cover zero.
 - **Mean log-odds (exploratory):** 2021 effect +0.013 to +0.039 SD (on) and +0.020 to +0.049 SD (off), positive in all six runs,
   with a clearly positive slope in only some (masking on: replicate 3 only; off: all three).
+  Caveat: the neural negative controls (two early models, different training samples) differ by up to -0.037 SD in 2021 (masking off: -0.036 (-0.052,-0.021) and -0.037 (-0.053,-0.021); masking on: -0.017 (-0.032,-0.002)), the same size as the early-vs-control effects, so training-sample differences alone can move the mean score as much as the cutoff effect. Several early-vs-control intervals include or touch zero (masking on: +0.013 (-0.002,+0.028), +0.016 (0.000,+0.031)).
 - **Compared with BoW:** the neural effect is smaller and less consistent (2021: about +0.1 to +0.3 pp against +0.2 to +0.35 pp)
   and does not grow reliably with year.
 - **Limits.** ModernBERT's own pretraining includes post-2017 text, shared by E and L but plausibly shrinking drift. One domain,

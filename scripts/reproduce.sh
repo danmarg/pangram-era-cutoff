@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# CPU part of the study: tests, split builders, all bag-of-words runs, features, scenario and sensitivity. Needs data/raw
+# CPU part of the study: tests, eligible-paper index, split builders, all bag-of-words runs and top features. Needs data/raw
 # (python scripts/download_data.py) and data/mirrors/fresh.jsonl (scripts/restore_archive.sh, or regenerate for about $13).
-# About 1.5 hours on 4 cores / 8 GB RAM. The neural runs need a GPU: see README "Reproducing the neural runs".
+# About 1.5 hours on 4 cores / 8 GB RAM. The neural runs need a GPU: see README "Neural runs".
 set -euo pipefail
 cd "$(dirname "$0")/.."; source env.sh
 PY=.venv/bin/python

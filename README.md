@@ -2,10 +2,12 @@
 
 An "era-cutoff" experiment on arXiv abstracts, using small stand-in detectors. **It does not test Pangram or any commercial detector.**
 
-> **Bottom line.** In our tests, a detector trained only on older human writing wrongly flagged slightly more *newer* human writing,
-> but with a neural-network detector the extra was about **1 per 1,000 abstracts**, four years after its cutoff. That is small, and
-> too uncertain to tell apart from zero. A simpler word-counting detector showed a somewhat larger effect. None of this shows whether
-> Pangram has the problem, and a small test like this cannot clear it either.
+> **Bottom line.** With a neural-network detector, the one trained only on older human writing had a false-alarm rate on *newer* human
+> writing that rose by about **1 per 1,000 abstracts** more than a control's, four years after its cutoff (point estimates +0.13 to
+> +0.14 pp against a baseline false-alarm rate of 1%; a relative effect of about 1.04 to 1.35 across the six neural runs). The uncertainty ranges include zero in all three main-setting samples
+> (and in two of three in the secondary setting), so we cannot tell this from no effect, and they extend up to about 4-5.5 per 1,000.
+> A simpler word-counting detector showed somewhat larger effects. None of this shows whether Pangram has the problem, and a small
+> test like this cannot clear it either.
 
 **Contents:** [Plain-language summary](#plain-language-summary) · [Results at a glance](#results-at-a-glance) ·
 [Technical summary](#technical-summary) · [Pangram scenario](#illustrative-scenario-what-if-this-effect-applied-to-pangram) ·
@@ -18,16 +20,14 @@ An "era-cutoff" experiment on arXiv abstracts, using small stand-in detectors. *
 
 **Why anyone cares.** AI-text detectors are used to judge whether a person wrote something themselves, for example a student essay
 or a job application. A detector learns what "human writing" looks like from examples. To be sure those examples really are human,
-detector makers use text written *before* AI chatbots became common (for Pangram, before about 2022). But language keeps changing.
+detector makers use text written *before* AI chatbots became common (typically before about 2022). But language keeps changing.
 The worry is that a detector frozen in time may come to treat newer human writing as unfamiliar, and unfamiliar looks like "AI". If so,
 real people would be wrongly accused.
 
 **What we tested.** We can't wait for 2030 to find out, so we used the past as a stand-in for the future. We built pairs of detectors
 that are identical except for *which years of human writing they learned from*: an "early" one that learned only from text up to 2017,
-and a "control" that also saw text up to 2021. Then we showed both detectors human-written abstracts from later years (all written
-before ChatGPT, so they really are human) and counted how often each wrongly said "AI". If the early detector's false alarms rise
-more than the control's, the gap suggests the cutoff itself is causing trouble. We repeated everything with three independent
-training samples, matched subject and length across all sets, and wrote down how we'd judge the results *before* looking at them.
+and a "control" that also saw text up to 2021. Then we showed both detectors human-written abstracts from later years (all written before ChatGPT, so almost certainly human; see Limitations for the one caveat) and counted how often each wrongly said "AI". If the early detector's false alarms rise
+more than the control's, the gap suggests the cutoff itself is causing trouble. We repeated everything with three training samples (different training documents, the same test sets), matched subject and length across all sets, and wrote down how we'd judge the results *before* looking at them.
 
 We used two kinds of detector:
 - A **neural network** (the main result), the same general kind of model modern detectors use, though far smaller and trained on far less data.
@@ -35,16 +35,13 @@ We used two kinds of detector:
   and is wildly simpler than Pangram. Please don't read it as a weaker Pangram. We report it because we planned and ran it first.
 
 **What we found.**
-- **Neural detector:** four years after its cutoff, the early detector flagged about **1 extra human abstract per 1,000**. The
-  uncertainty was about as big as that, so we can't tell it from zero. By our pre-written rules: "no practically important effect" in
+- **Neural detector:** four years after its cutoff, the early detector flagged about **1 extra human abstract per 1,000**. The uncertainty was about as big as that, so we can't tell it from zero (the upper ends of the ranges are 4-5.5 per 1,000). By our pre-written rules: "no practically important effect" in
   the main setting, "inconclusive" in the secondary one. The gap did not reliably grow as the years got further from the cutoff.
-- **Word-counting detector:** a somewhat larger effect, about **2 to 3.5 extra per 1,000**, only sometimes clearly distinguishable from
-  zero. Its average "looks like AI" score drifted upward steadily with distance from the cutoff.
+- **Word-counting detector:** somewhat larger effects: typically **2 to 3.5 extra per 1,000** (11 of 12 runs positive; one slightly negative), only sometimes clearly distinguishable from zero. Its average "looks like AI" score drifted upward steadily with distance from the cutoff.
 - **Much of the drift is about topic, not style.** The words pushing newer text toward "AI" were mostly machine-learning vocabulary
   ("deep", "training", "neural"), because computer-science papers changed a lot over these years.
 
-**What this does not tell us.** Whether Pangram has the problem. Pangram is a much larger model, trained on much more varied text, and
-it may include corrections for this kind of drift that we can't see. We also can't measure people who have started to write like chatbots since
+**What this does not tell us.** Whether Pangram has the problem. Pangram is built on a large language model and trained on much more varied text than ours, and it may include corrections for this kind of drift that we can't see. We also can't measure people who have started to write like chatbots since
 2022. Section [Pangram scenario](#illustrative-scenario-what-if-this-effect-applied-to-pangram) shows a what-if calculation; it is
 illustrative, not an estimate.
 
@@ -55,8 +52,7 @@ illustrative, not an estimate.
 **The metric.** Each detector is set so that it wrongly flags 1% of the *older* human abstracts (a "1% false-positive rate"). We then
 measure how much its false-alarm rate rises on *newer* human abstracts, and subtract the rise seen in the control detector (that
 removes the part of the rise that is just "newer text is harder"). Numbers below are that leftover, in percentage points (pp);
-+0.1 pp means 1 extra false alarm per 1,000 human abstracts. Brackets are 95% confidence intervals; one result per independent training
-sample (three samples).
++0.1 pp means 1 extra false alarm per 1,000 human abstracts. Brackets are 95% intervals that reflect test-set sampling noise only; the three samples used different training documents but the same test sets, so they are not three fully independent confirmations.
 
 | Experiment | Early model trained on | Control trained on | Tested on | Result, 3 samples (masking on) | Verdict |
 |---|---|---|---|---|---|
@@ -67,7 +63,7 @@ sample (three samples).
 
 **What the verdicts mean** (rules fixed and committed before scoring): *cutoff effect* = the 95% interval is above zero in all three
 samples; *no practically important effect* = every interval lies within +/-0.5 pp and the controls behave; *inconclusive* = anything else.
-The neural experiment also needs the trend across years to be within +/-0.15 pp per year.
+The neural experiment also needs the trend across years to be within +/-0.15 pp per year. The neural experiment has no positive control, so "no practically important effect" there means *no effect larger than 0.5 pp was detected*, not that there is none.
 
 **Caveat on the word-counting rows.** That detector turns each abstract into counts of words and short letter sequences and fits a
 linear model. It cannot use word order or context and is far simpler than Pangram (a large language-model-based classifier trained in
@@ -78,7 +74,7 @@ used in the Pangram scenario.
 just read years) gave the same verdicts, except that the year-by-year word-counting run reads "no practically important trend" (by a
 hair) and the neural experiment reads **inconclusive**: one 2021 interval reaches +0.55 pp, and one negative control (two models
 from the *same* recipe) differs by -0.29 pp. That tells us differences between training samples alone can be about as big as the
-effects we measure. The pilot's positive control (a detector trained only on 2000-05 text, expected to show a larger effect) did not
+effects we measure. The exploratory average-score (log-odds) effect shows the same pattern: the neural early-vs-control effect is +0.013 to +0.049 SD, but the negative controls reach -0.037 SD. The pilot's positive control (a detector trained only on 2000-05 text, expected to show a larger effect) did not
 show one (+0.25 pp, interval including zero), so the pilot setup may be too weak to read a null result.
 
 Full tables, secondary measures and per-year numbers: [RESULTS.md](RESULTS.md).
@@ -110,9 +106,9 @@ means one of three independent training samples (disjoint documents), r = 1..3. 
 
 ### Detectors
 - **BoW (A/B/P).** `TfidfVectorizer` word 1-2-grams (min_df 3) plus `char_wb` 3-5-grams (min_df 5), sublinear tf, no feature caps (about 192k features), logistic regression (lbfgs,
-  tol 1e-6) with C chosen from {0.3, 1, 3, 10, 30, 100} by dev AUC. Same recipe as upstream, minus its threshold floor. Deterministic: replicates differ by training sample, not seed.
+  tol 1e-6) with C chosen from {0.3, 1, 3, 10, 30, 100} by dev AUC (which is saturated at about 0.999, so C sits at the top of the grid, 100, for nearly all models; the grid was not extended). Same recipe as upstream, minus its threshold floor. Deterministic: replicates differ by training sample, not seed.
 - **Neural (E/L).** `answerdotai/ModernBERT-base`, mean pooling, dropout 0.1, linear head, BCE loss, AdamW (lr 3e-5, weight decay 0.01), cosine schedule, batch 16, 2 epochs, max length 512, gradient clip 1.0,
-  fp16 autocast, all layers trained. Seeds `100*rep` (E) and `100*rep+1` (L). Dev AUC about 1.000. Checkpoints every 200 steps resume exactly (`tests/test_neural.py`).
+  fp16 autocast, all layers trained. Seeds `100*rep` (E) and `100*rep+1` (L). Dev AUC was 1.0000 in the run we inspected (not archived for the others). Checkpoints every 200 steps resume exactly (`tests/test_neural.py`).
 - **Scores** are raw log-odds (decision function / logits), no squashing.
 
 ### Measures and statistics
@@ -133,23 +129,24 @@ means one of three independent training samples (disjoint documents), r = 1..3. 
    95% interval includes 1.0 in five of six.
 2. Assume (a) yearly drift is roughly constant, so the effect scales as ρ^(g/4) for a gap of g years; and (b) Pangram corrects for drift, so a replica without corrections should overstate its bias.
 3. Multiply Pangram 4's published baseline false-positive rate, 0.0041% (about 1 in 24,000; 41 of 1,000,000 English FineWeb human documents, per its
-   [model card](https://www.pangram.com/research/model-card/pangram-4)), by ρ^(g/4).
+   [model card](https://www.pangram.com/research/model-card/pangram-4), which gives no year breakdown for that set and no numeric threshold), by ρ^(g/4).
 
-| Gap after cutoff | Scenario false-positive rate (range over six neural runs) |
-|---|---|
-| 1 year | 0.0041 to 0.0044% |
-| 2 years | 0.0042 to 0.0048% |
-| 4 years | 0.0043 to 0.0055% |
-| 8 years | 0.0044 to 0.0075% |
+| Gap after cutoff | Point estimates over the six neural runs | 95% intervals (lowest to highest end) |
+|---|---|---|
+| 1 year | 0.0041 to 0.0044% | 0.0039 to 0.0047% |
+| 2 years | 0.0042 to 0.0048% | 0.0038 to 0.0053% |
+| 4 years | 0.0043 to 0.0055% | 0.0035 to 0.0069% |
+| 8 years | 0.0044 to 0.0075% | 0.0029 to 0.0117% |
 
-This is **not an upper bound** and not an estimate of Pangram's bias. Assumption (b) is untested; the replica differs from Pangram in data, size, architecture and mining; arXiv drift is partly machine-learning topic drift that may differ elsewhere;
+These are illustrative multipliers applied to Pangram's published rate, not predictions. The intervals dip below the published 0.0041% baseline, and the 8-year row extrapolates a ρ measured at 4 years.
+
+This is **not an upper bound** and not an estimate of Pangram's bias. Assumption (b) is untested; the replica differs from Pangram in data, size and architecture (the model card describes a large causal mixture-of-experts backbone; we use a 149M-parameter encoder); arXiv drift is partly machine-learning topic drift that may differ elsewhere;
 Pangram may refresh its data; the calculation extrapolates from a 1% operating point to about 1 in 24,000; baselines are on different text (FineWeb vs arXiv); and nothing here measures human writing that has itself become more chatbot-like since 2022.
 
 ---
 
 ## Limitations
-- Stand-in detectors on arXiv abstracts; Pangram's data, size, architecture (a large causal mixture-of-experts model with adapters)
-  and hard-negative mining differ. Neither a positive nor a null result transfers directly.
+- Stand-in detectors on arXiv abstracts. Pangram 4's model card describes a large causal mixture-of-experts backbone; ours are far smaller, and Pangram's training data, cutoff and mining practices are only partly public, so we do not model them. Neither a positive nor a null result transfers directly.
 - ModernBERT's own pretraining text extends past 2017, shared by both arms but plausibly shrinking drift.
 - The measured drift is partly topic drift within computer science, not removed by matching on four coarse fields.
 - Effects are small and measured at a 1% operating point (about 100 events per test set). The 0.1% threshold results are all
@@ -160,12 +157,12 @@ Pangram may refresh its data; the calculation extrapolates from a 1% operating p
 - The scenario numbers rest on two unverified assumptions and extrapolate from a 1% to about a 0.004% operating point.
 - Cannot measure human writing that has itself become more chatbot-like after 2022.
 - One domain (arXiv abstracts), one detector family per experiment, one cutoff for the neural runs.
-- The paper pool keeps papers whose arXiv metadata (`update_date`) changed after 2022-11-01 (about 5% of the 2021 test set). Dropping them from the test sets changes effects by at most about 0.05 pp and no verdict (`scripts/sensitivity_update_date.py`).
+- The paper pool keeps papers whose arXiv metadata (`update_date`) changed after 2022-11-01 (about 5% of the 2021 test set), so a few 2021 "human" abstracts might have been edited after ChatGPT. Dropping them from the test sets changes effects by at most about 0.05 pp and no verdict (`scripts/sensitivity_update_date.py`).
 
 ## Pre-registration (chronology)
-Rules and design were committed before the corresponding scoring: [READING_RULES.md](READING_RULES.md) (`9648f9f`), pipeline freeze (`ff67099`),
+This is self-made registration: git commits with author-set timestamps, not an external registry. Rules and design were committed before the corresponding scoring (checked against run and queue timestamps): [READING_RULES.md](READING_RULES.md) (`9648f9f`), pipeline freeze (`ff67099`),
 [READING_RULES_REP13.md](READING_RULES_REP13.md) (`58ec1c3`), [READING_RULES_YEARS.md](READING_RULES_YEARS.md) (`e3061c0`),
-[READING_RULES_NEURAL.md](READING_RULES_NEURAL.md) (`66884fa`), [SCENARIO_METHOD.md](SCENARIO_METHOD.md) (`c143942`). Later analyses
+[READING_RULES_NEURAL.md](READING_RULES_NEURAL.md) (`66884fa`), [SCENARIO_METHOD.md](SCENARIO_METHOD.md) (`c143942`; committed after the first neural pair had finished scoring and before the remaining ten runs, and before any early-vs-control comparison was computed, though git alone cannot show the latter). Later analyses
 (log-odds, 0.1%, top features, sensitivity checks) are labelled exploratory. [GPU_PLAN.md](GPU_PLAN.md) records the plan for the neural phase.
 (Hashes refer to the original local history, which is preserved in this repository.)
 
@@ -179,7 +176,7 @@ Rules and design were committed before the corresponding scoring: [READING_RULES
 | `era_cutoff/` | pool builder, split builder, detector, analysis (calibration, difference-in-differences bootstrap), neural trainer |
 | `scripts/` | one script per step (see "Script map"); `reproduce.sh` runs the CPU part |
 | `tests/` | 29 tests: splits (no overlap, year ranges, matching), analysis (known effects recovered, nulls), normalization, neural resume |
-| `archive/splits/` | exact paper assignments for every set (pilot, replication, year sets) and manifests (IDs only, no abstract text) |
+| `archive/splits/` | exact paper assignments for every set (pilot, replication, both year-set builds); manifests for the pilot and replication (IDs only, no abstract text) |
 | `archive/mirrors/fresh.jsonl.gz` | all 65,030 generated AI mirrors; `rejected.jsonl` has the 780 rejections |
 | `archive/results/` | JSON results and raw scores for every bag-of-words run, plus sensitivity and scenario outputs |
 | `archive/neural_runs/` | raw scores and `run.json` (seeds, config) for all 12 neural runs |
@@ -188,7 +185,7 @@ Rules and design were committed before the corresponding scoring: [READING_RULES
 Not included: raw arXiv data and upstream's data (download them), and model weights (not kept).
 
 ## Environment
-- Python 3.12+ (we used 3.14.10 on NixOS; the GPU VM used 3.10 via `uv`). Packages are pinned in `uv.lock` (CPU part) and `requirements.lock.txt` (includes torch);
+- Python 3.12+ per `pyproject.toml` (we used 3.14.10 on NixOS; the GPU VM used 3.10 and a manual `uv pip` install, bypassing the project metadata). Packages are pinned in `uv.lock` (CPU part) and `requirements.lock.txt` (includes torch);
   `uv sync --extra gpu` adds torch and transformers. On NixOS, `source env.sh` provides libstdc++ for compiled wheels; elsewhere it only sets `PYTHONHASHSEED=0`.
 - Clone upstream at the pinned commit (not tracked here): `git clone https://github.com/benjamin-recht/wizard-boxer upstream && git -C upstream checkout 5558cb86128446937cf6598e227ea4d23d478eb6`.
   `era_cutoff/detector.py` imports `upstream/data_utils.py` (text normalization) and `scripts/generate_mirrors_or.py` imports upstream's mirror prompt.
@@ -197,10 +194,10 @@ Not included: raw arXiv data and upstream's data (download them), and model weig
 
 ## Quick path: recompute the neural effects and the scenario from the archive (minutes, no data download)
 ```
-uv sync && source env.sh
-python scripts/analyze_neural.py --mask on  --runs archive/neural_runs     # writes data/results/neural_results_maskon.json
-python scripts/analyze_neural.py --mask off --runs archive/neural_runs
-python scripts/scenario.py archive/neural_runs                             # writes data/results/scenario.json
+uv sync && source env.sh   # run everything from the repository root
+uv run python scripts/analyze_neural.py --mask on --runs archive/neural_runs     # writes data/results/neural_results_maskon.json
+uv run python scripts/analyze_neural.py --mask off --runs archive/neural_runs
+uv run python scripts/scenario.py archive/neural_runs                                # writes data/results/scenario.json
 ```
 `archive/results/*.json` holds the computed results of the bag-of-words runs and `archive/results/*scores*.parquet` their raw scores; there is no standalone script for recomputing those effects
 (the logic is in `scripts/run_pilot.py`, `run_rep13.py` and `run_years.py`, which retrain). `scripts/sensitivity_update_date.py` needs the eligible-paper index, which needs the raw arXiv data (next section).
@@ -213,7 +210,7 @@ python scripts/scenario.py archive/neural_runs                             # wri
 3. `bash scripts/reproduce.sh`: tests, eligible-paper index, the four split builders (seeds 20260101-04), pilot, replication and year-by-year runs for both masking settings, top features.
 Outputs go to `data/results/`; compare with `archive/results/`. BoW training is deterministic, so a re-run should match to numerical precision on the same platform; we did not test other platforms.
 
-## Neural runs (GPU, about 4.4 hours and roughly $4-5 on one L4)
+## Neural runs (GPU, about 4 hours and an estimated $4-5 on one L4)
 1. Locally: `python scripts/export_gpu_bundle.py` builds `data/gpu_bundle` (about 126 MB: abstracts for the needed ids, mirrors for training pairs, assignments).
 2. On the GPU machine: copy the repo (`git archive`), `upstream/data_utils.py` and the bundle contents into `data/`; `uv venv --python 3.10 .venv`; install torch (CUDA wheel matching the driver; we used cu128), `transformers`, `scikit-learn`, `pandas`, `pyarrow`, `numpy`.
 3. `nohup bash scripts/neural_queue.sh &` runs the 12 runs (E and L, 3 samples, masking on/off), one after another: about 11 min training plus 10 min scoring each. Runs checkpoint every 200 steps and resume exactly.
