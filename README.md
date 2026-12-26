@@ -3,7 +3,7 @@
 An "era-cutoff" experiment on arXiv abstracts, using small stand-in detectors. **It does not test Pangram or any commercial detector.**
 
 > **Bottom line.** With a neural-network detector, the one trained only on older human writing had a false-alarm rate on *newer* human
-> writing that rose by about **1 per 1,000 abstracts** more than a control's, four years after its cutoff (point estimates +0.13 to
+> writing that was about **1 per 1,000 abstracts** higher than a control's four years after its cutoff, as a point estimate in our main setting (point estimates +0.13 to
 > +0.14 pp against a baseline false-alarm rate of 1%; a relative effect of about 1.04 to 1.35 across the six neural runs). The uncertainty ranges include zero in all three main-setting samples
 > (and in two of three in the secondary setting), so we cannot tell this from no effect, and they extend up to about 4-5.5 per 1,000.
 > A simpler word-counting detector showed somewhat larger effects. None of this shows whether Pangram has the problem, and a small
@@ -26,7 +26,7 @@ real people would be wrongly accused.
 
 **What we tested.** We can't wait for 2030 to find out, so we used the past as a stand-in for the future. We built pairs of detectors
 that are identical except for *which years of human writing they learned from*: an "early" one that learned only from text up to 2017,
-and a "control" that also saw text up to 2021. Then we showed both detectors human-written abstracts from later years (all written before ChatGPT, so almost certainly human; see Limitations for the one caveat) and counted how often each wrongly said "AI". If the early detector's false alarms rise
+and a "control" that also saw text up to 2021. Then we showed both detectors human-written abstracts from later years (all first submitted before ChatGPT, so almost certainly human; see Limitations for the one caveat) and counted how often each wrongly said "AI". If the early detector's false alarms rise
 more than the control's, the gap suggests the cutoff itself is causing trouble. We repeated everything with three training samples (different training documents, the same test sets), matched subject and length across all sets, and wrote down how we'd judge the results *before* looking at them.
 
 We used two kinds of detector:
@@ -37,11 +37,10 @@ We used two kinds of detector:
 **What we found.**
 - **Neural detector:** four years after its cutoff, the early detector flagged about **1 extra human abstract per 1,000**. The uncertainty was about as big as that, so we can't tell it from zero (the upper ends of the ranges are 4-5.5 per 1,000). By our pre-written rules: "no practically important effect" in
   the main setting, "inconclusive" in the secondary one. The gap did not reliably grow as the years got further from the cutoff.
-- **Word-counting detector:** somewhat larger effects: typically **2 to 3.5 extra per 1,000** (11 of 12 runs positive; one slightly negative), only sometimes clearly distinguishable from zero. Its average "looks like AI" score drifted upward steadily with distance from the cutoff.
-- **Much of the drift is about topic, not style.** The words pushing newer text toward "AI" were mostly machine-learning vocabulary
-  ("deep", "training", "neural"), because computer-science papers changed a lot over these years.
+- **Word-counting detector:** somewhat larger effects: typically **2 to 3.5 extra per 1,000** (11 of 12 runs positive; one slightly negative), only sometimes clearly distinguishable from zero. The early-minus-control difference in its average "looks like AI" score grew steadily with distance from the cutoff (the negative controls reach about a third of that effect).
+- **Much of the drift looks like topic change.** In the word-counting detector, the words pushing newer text toward "AI" were largely machine-learning vocabulary ("deep", "training", "neural"), which fits computer-science papers changing a lot over these years. We did not test topic against style directly.
 
-**What this does not tell us.** Whether Pangram has the problem. Pangram is built on a large language model and trained on much more varied text than ours, and it may include corrections for this kind of drift that we can't see. We also can't measure people who have started to write like chatbots since
+**What this does not tell us.** Whether Pangram has the problem. Pangram is built on a language-model backbone and trained on much more varied text than ours, and it may include corrections for this kind of drift that we can't see. We also can't measure people who have started to write like chatbots since
 2022. Section [Pangram scenario](#illustrative-scenario-what-if-this-effect-applied-to-pangram) shows a what-if calculation; it is
 illustrative, not an estimate.
 
@@ -66,8 +65,7 @@ samples; *no practically important effect* = every interval lies within +/-0.5 p
 The neural experiment also needs the trend across years to be within +/-0.15 pp per year. The neural experiment has no positive control, so "no practically important effect" there means *no effect larger than 0.5 pp was detected*, not that there is none.
 
 **Caveat on the word-counting rows.** That detector turns each abstract into counts of words and short letter sequences and fits a
-linear model. It cannot use word order or context and is far simpler than Pangram (a large language-model-based classifier trained in
-several stages), so how it reacts to vocabulary drift says little about Pangram. Its effects are not evidence about Pangram and were not
+linear model. It cannot use word order or context and is far simpler than Pangram (a language-model-based classifier trained in two stages, per its model card), so how it reacts to vocabulary drift says little about Pangram. Its effects are not evidence about Pangram and were not
 used in the Pangram scenario.
 
 **Secondary setting.** Re-running with "digit masking" off (digits and years left visible; the main runs hide them so the model can't
@@ -75,7 +73,7 @@ just read years) gave the same verdicts, except that the year-by-year word-count
 hair) and the neural experiment reads **inconclusive**: one 2021 interval reaches +0.55 pp, and one negative control (two models
 from the *same* recipe) differs by -0.29 pp. That tells us differences between training samples alone can be about as big as the
 effects we measure. The exploratory average-score (log-odds) effect shows the same pattern: the neural early-vs-control effect is +0.013 to +0.049 SD, but the negative controls reach -0.037 SD. The pilot's positive control (a detector trained only on 2000-05 text, expected to show a larger effect) did not
-show one (+0.25 pp, interval including zero), so the pilot setup may be too weak to read a null result.
+show one (+0.25 pp, interval including zero), so the pilot setup may be too weak to read a null result. On the exploratory average-score measure it did show about twice the effect (+0.08 SD against +0.03 to +0.05 SD for the early models).
 
 Full tables, secondary measures and per-year numbers: [RESULTS.md](RESULTS.md).
 
@@ -85,7 +83,7 @@ Full tables, secondary measures and per-year numbers: [RESULTS.md](RESULTS.md).
 
 ### Naming
 Bag-of-words (BoW) arms are **A** (early cutoff) and **B** (control); neural arms are **E** (early) and **L** (late/control). "Replicate"
-means one of three independent training samples (disjoint documents), r = 1..3. "Old" test = the early model's last years; "new" = later years.
+means one of three distinct training samples (disjoint training documents, shared test sets), r = 1..3. "Old" test = the early model's last years; "new" = later years.
 
 ### Data and splits
 - **Source.** arXiv abstracts 2000-2021 ([open-index/open-arxiv](https://huggingface.co/datasets/open-index/open-arxiv)). Eligibility: 50-1,500
@@ -140,13 +138,13 @@ means one of three independent training samples (disjoint documents), r = 1..3. 
 
 These are illustrative multipliers applied to Pangram's published rate, not predictions. The intervals dip below the published 0.0041% baseline, and the 8-year row extrapolates a ρ measured at 4 years.
 
-This is **not an upper bound** and not an estimate of Pangram's bias. Assumption (b) is untested; the replica differs from Pangram in data, size and architecture (the model card describes a large causal mixture-of-experts backbone; we use a 149M-parameter encoder); arXiv drift is partly machine-learning topic drift that may differ elsewhere;
-Pangram may refresh its data; the calculation extrapolates from a 1% operating point to about 1 in 24,000; baselines are on different text (FineWeb vs arXiv); and nothing here measures human writing that has itself become more chatbot-like since 2022.
+This is **not an upper bound** and not an estimate of Pangram's bias. Assumption (b) is untested; the replica differs from Pangram in data, size and architecture (the model card describes a causal sparse mixture-of-experts backbone of unstated size; we use a 149M-parameter encoder); arXiv drift is partly machine-learning topic drift that may differ elsewhere;
+Pangram may refresh its data; the calculation extrapolates from a 1% operating point to about 1 in 24,000; baselines are on different text (FineWeb vs arXiv), and the English FineWeb set has no stated dates, so it may already contain some drift (we treat it as gap 0); and nothing here measures human writing that has itself become more chatbot-like since 2022.
 
 ---
 
 ## Limitations
-- Stand-in detectors on arXiv abstracts. Pangram 4's model card describes a large causal mixture-of-experts backbone; ours are far smaller, and Pangram's training data, cutoff and mining practices are only partly public, so we do not model them. Neither a positive nor a null result transfers directly.
+- Stand-in detectors on arXiv abstracts. Pangram 4's model card describes a causal sparse mixture-of-experts backbone (size not stated); ours are a 149M-parameter encoder and a linear model, and Pangram's training data, cutoff and mining practices are only partly public, so we do not model them. Neither a positive nor a null result transfers directly.
 - ModernBERT's own pretraining text extends past 2017, shared by both arms but plausibly shrinking drift.
 - The measured drift is partly topic drift within computer science, not removed by matching on four coarse fields.
 - Effects are small and measured at a 1% operating point (about 100 events per test set). The 0.1% threshold results are all
@@ -157,7 +155,7 @@ Pangram may refresh its data; the calculation extrapolates from a 1% operating p
 - The scenario numbers rest on two unverified assumptions and extrapolate from a 1% to about a 0.004% operating point.
 - Cannot measure human writing that has itself become more chatbot-like after 2022.
 - One domain (arXiv abstracts), one detector family per experiment, one cutoff for the neural runs.
-- The paper pool keeps papers whose arXiv metadata (`update_date`) changed after 2022-11-01 (about 5% of the 2021 test set), so a few 2021 "human" abstracts might have been edited after ChatGPT. Dropping them from the test sets changes effects by at most about 0.05 pp and no verdict (`scripts/sensitivity_update_date.py`).
+- The paper pool keeps papers whose arXiv metadata (`update_date`) changed after 2022-11-01 (about 5% of the 2021 test set), so a few 2021 "human" abstracts might have been edited after ChatGPT. Dropping them from the test sets changes effects by at most about 0.05 pp and no verdict (one pilot interval moves from just below zero to just above) (`scripts/sensitivity_update_date.py`).
 
 ## Pre-registration (chronology)
 This is self-made registration: git commits with author-set timestamps, not an external registry. Rules and design were committed before the corresponding scoring (checked against run and queue timestamps): [READING_RULES.md](READING_RULES.md) (`9648f9f`), pipeline freeze (`ff67099`),

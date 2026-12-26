@@ -9,8 +9,7 @@ a null from a replica does not clear Pangram.
 (b) Pangram has tried to correct for drift, so a replica without such corrections should overstate its bias.
 Challenges to record: (a) post-2022 human writing may also shift because people adopt chatbot-like style, which this design
 cannot measure, and arXiv drift is partly topic drift (machine-learning vocabulary) that may not carry to other domains;
-(b) is untested, and the replica's domain (arXiv abstracts), data size (8,000 pairs) and architecture (ModernBERT, not a large
-causal MoE with adapters and hard-negative mining) differ from Pangram's, so the direction of the error is unknown.
+(b) is untested, and the replica's domain (arXiv abstracts), data size (8,000 pairs) and architecture (ModernBERT, not Pangram's causal sparse mixture-of-experts backbone with LoRA adapters) differ from Pangram's, so the direction of the error is unknown.
 
 ## Calculation
 1. From the neural runs, for each training sample r and masking setting: relative effect

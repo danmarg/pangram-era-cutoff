@@ -24,7 +24,7 @@ no mirrors needed) and report the log-odds effect alongside FPR.
 
 ## Backbone (decided 2026-12-26: ModernBERT only, to keep cost down)
 Primary: upstream's ModernBERT-base fine-tune (149M encoder, mean-pooled binary head). It is the recipe we are replicating
-and costs least. Pangram 4 itself is a much larger causal open-weight MoE language model with adapters, token-level heads
+and costs least. Pangram 4 itself is a causal open-weight sparse mixture-of-experts language model (size not stated) with adapters, token-level heads
 and 512-token windows (per its model card); an encoder cannot copy that. If budget allows, add one small causal LM with a
 LoRA adapter and a linear head as a second backbone (architecture closer to Pangram's), run on 3 samples with masking on only.
 Both backbones saw post-2017 text in their own pretraining; this is shared by E and L and must be listed as a limitation.

@@ -8,8 +8,7 @@ Pangram has it. A null result from a small model does not clear Pangram. Part 1 
 
 ## Question and design
 If a detector's human training text stops at year X, does it wrongly flag more human text written about four years later?
-Two experiments, each with an early-cutoff model A, a control B with the same recipe and size, three independent
-training samples, digit masking on (primary) and off (secondary), and a difference-in-differences effect
+Two experiments, each with an early-cutoff model A, a control B with the same recipe and size, three distinct training samples (disjoint training documents, shared test sets), digit masking on (primary) and off (secondary), and a difference-in-differences effect
 `[A(new) - A(old)] - [B(new) - B(old)]` on the false-positive rate (FPR) at the 1% threshold set on each model's own
 calibration set. Intervals are 95%, from a paired paper bootstrap that also resamples calibration.
 
@@ -74,7 +73,8 @@ failed; replication: negative controls were fine but replicate 3 exceeds 0.5 pp 
   starting to write like chatbots.
 
 ## Limitations
-- Positive control failed and was uneven by year; the replication has none.
+- Positive control failed and was uneven by year; the replication and neural runs have none.
+- The paper pool keeps papers whose arXiv `update_date` is on or after 2022-11-01 (about 5% of the 2021 test sets); dropping them changes effects by at most about 0.05 pp and no verdict (`scripts/sensitivity_update_date.py`).
 - C was selected by dev AUC (about 0.999, saturated) and sat at the grid edge (100) for nearly all models; the grid was not extended.
 - Mirrors are missing for 0.8-1.5% of documents, skewed short. One retry pass was done for the pilot only.
 - Two generators have mandatory reasoning; providers are pinned; the generator mix differs from upstream's Together mix but is
@@ -104,7 +104,7 @@ important trend" (off, by a hair). The standardised log-odds effect grows clearl
 ## Neural experiment (`READING_RULES_NEURAL.md`, committed before scoring)
 E = ModernBERT-base fine-tuned on human text 2010-17, L = same recipe on 2014-21 (the pilot's A and B document sets and mirrors,
 8,000 pairs, 2 epochs, upstream recipe, seeds recorded in `runs/*/run.json`). 12 runs (2 arms x 2 masking x 3 samples) on one
-NVIDIA L4: about 11.4 min training plus about 10 min scoring per run, roughly 4.4 hours in total. Dev AUC about 1.000. Tests: pilot
+NVIDIA L4: about 11.4 min training plus about 10 min scoring per run, roughly 4.4 hours in total. Dev AUC 1.0000 in the run inspected (not archived for the others). Tests: pilot
 calibration and old-test sets (2016-17) and 20,000 abstracts for each of 2018-2021 (field x length matched).
 
 FPR effect at the 1% threshold, percentage points (95% interval):
@@ -117,7 +117,7 @@ FPR effect at the 1% threshold, percentage points (95% interval):
 | off | 2 | +0.26 (+0.02, +0.46) | +0.18 (-0.03, +0.41) | +0.31 (+0.06, +0.50) | +0.30 (+0.06, +0.55) | +0.02 |
 | off | 3 | -0.02 (-0.23, +0.21) | +0.04 (-0.22, +0.27) | +0.14 (-0.11, +0.40) | +0.12 (-0.13, +0.37) | +0.05 |
 
-- **Masking on (primary): "no practically important effect".** Every 2021 interval is within +/-0.5 pp, every slope interval within
+- **Masking on (primary): "no practically important effect".** (There is no positive control for the neural runs, so this means no effect above 0.5 pp was detected.) Every 2021 interval is within +/-0.5 pp, every slope interval within
   +/-0.15 pp per year, and all three negative controls (E_i vs E_j) cover zero. No cutoff effect (2021 intervals include zero in
   all three) and no dose-response (slopes -0.04, +0.01, +0.05 pp/yr).
 - **Masking off (secondary): "inconclusive".** Replicate 2's 2021 interval reaches +0.55 pp, and one negative control
@@ -127,7 +127,7 @@ FPR effect at the 1% threshold, percentage points (95% interval):
 - **Mean log-odds (exploratory):** 2021 effect +0.013 to +0.039 SD (on) and +0.020 to +0.049 SD (off), positive in all six runs,
   with a clearly positive slope in only some (masking on: replicate 3 only; off: all three).
   Caveat: the neural negative controls (two early models, different training samples) differ by up to -0.037 SD in 2021 (masking off: -0.036 (-0.052,-0.021) and -0.037 (-0.053,-0.021); masking on: -0.017 (-0.032,-0.002)), the same size as the early-vs-control effects, so training-sample differences alone can move the mean score as much as the cutoff effect. Several early-vs-control intervals include or touch zero (masking on: +0.013 (-0.002,+0.028), +0.016 (0.000,+0.031)).
-- **Compared with BoW:** the neural effect is smaller and less consistent (2021: about +0.1 to +0.3 pp against +0.2 to +0.35 pp)
+- **Compared with BoW:** the neural effect is smaller and less consistent (2021: about +0.05 to +0.30 pp against +0.2 to +0.35 pp)
   and does not grow reliably with year.
 - **Limits.** ModernBERT's own pretraining includes post-2017 text, shared by E and L but plausibly shrinking drift. One domain,
   8,000 pairs, 1% operating point, one cutoff.
@@ -156,4 +156,4 @@ These are not verified, and neither is a given. The result is a what-if, not a m
   is partly machine-learning topic drift that may differ elsewhere; Pangram may refresh its human data; the calculation uses a
   1% operating point (about 100 events per set) and extrapolates to about 1 in 24,000; Pangram's baseline is on FineWeb, ours on
   arXiv; and nothing here measures post-2022 human writing that has itself become more chatbot-like. If (b) holds and the replica is
-  in fact worse than Pangram, the figures above would be an upper end under these assumptions.
+  in fact worse than Pangram, the figures above would be the high end of this what-if, still not a proven bound.
