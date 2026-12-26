@@ -44,8 +44,8 @@ class Budget:
         with self.lock: return self.spent >= self.cap
 
 
-def needed_docs():
-    a = pd.read_parquet("data/splits/assignments.parquet")
+def needed_docs(splits="data/splits/assignments.parquet"):
+    a = pd.read_parquet(splits)
     d = a[~a.role.isin(["calib", "old_test", "new_test"]) | a.recall].drop_duplicates("id")
     d = d.sort_values(["year", "id"]).reset_index(drop=True)
     d["model"] = [MODELS[i % len(MODELS)] for i in range(len(d))]   # round-robin: balanced within year and set
@@ -87,10 +87,11 @@ def main():
     ap.add_argument("--budget", type=float, required=True)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--splits", default="data/splits/assignments.parquet")
     args = ap.parse_args()
 
     key = dotenv_values(".env")["OPENROUTER_KEY"].strip()
-    docs = needed_docs()
+    docs = needed_docs(args.splits)
     done = set()
     for p in (OUT, REJ):
         if p.exists():
