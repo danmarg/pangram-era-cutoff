@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# One command: rebuild splits, train all models, score, and print the results tables from fixed seeds.
-# Needs data/raw (open-index/open-arxiv 2000-2021), data/pool_all.parquet (scripts/rebuild_pool.py) and the cached
-# mirrors data/mirrors/fresh.jsonl. Mirrors come from paid API calls (scripts/generate_mirrors_or.py), so they are
-# reused, not regenerated. Takes about 1 hour on CPU (peak ~1.8 GB per process).
+# CPU part of the study: tests, split builders, all bag-of-words runs, features, scenario and sensitivity. Needs data/raw
+# (python scripts/download_data.py) and data/mirrors/fresh.jsonl (scripts/restore_archive.sh, or regenerate for about $13).
+# About 1.5 hours on 4 cores / 8 GB RAM. The neural runs need a GPU: see README "Reproducing the neural runs".
 set -euo pipefail
 cd "$(dirname "$0")/.."; source env.sh
 PY=.venv/bin/python
 $PY -m pytest -q tests
-$PY scripts/build_splits.py            # pilot splits, seed 20260101
-$PY scripts/build_splits_rep13.py      # replication splits, seed 20260102
-for m in on off; do $PY scripts/run_pilot.py --mask $m; $PY scripts/run_rep13.py --mask $m; done
-$PY scripts/top_features.py            # exploratory
-echo "results: data/results/{results,rep13_results}_mask{on,off}.json"
+$PY scripts/rebuild_pool.py                                   # eligible-paper index (data/pool_all.parquet)
+$PY scripts/build_splits.py                                   # pilot splits, seed 20260101
+$PY scripts/build_splits_rep13.py                             # replication splits, seed 20260102
+$PY scripts/build_splits_years.py                             # BoW year preview sets, seed 20260103
+$PY scripts/build_splits_years.py 20260104 20000 data/splits_years20k   # neural year sets
+for m in on off; do
+  $PY scripts/run_pilot.py --mask $m; $PY scripts/run_rep13.py --mask $m; $PY scripts/run_years.py --mask $m
+done
+$PY scripts/top_features.py                                   # exploratory
+# neural: run scripts/train_neural.py on a GPU (README), copy runs/ back, then:
+# $PY scripts/analyze_neural.py --mask on; $PY scripts/analyze_neural.py --mask off; $PY scripts/scenario.py
+# $PY scripts/sensitivity_update_date.py; $PY scripts/run_pilot.py --mask on --exclude-updated

@@ -91,7 +91,7 @@ def did_by_year(cal, old, years: dict, fpr: float = 0.01, n_boot: int = 2000, se
         out = {}
         for k, name in enumerate(("fpr", "logodds")):
             e = np.array([(cell["A"][y][k] - cell["A"]["old"][k]) - (cell["B"][y][k] - cell["B"]["old"][k]) for y in ys])
-            out[name] = (e, float(np.polyfit(ys, e, 1)[0]))
+            out[name] = (e, float(np.polyfit(ys, e, 1)[0]) if len(ys) > 1 else float("nan"))
         return out
 
     full = {k: np.arange(n) for k, n in sizes.items()}

@@ -18,5 +18,8 @@ dependencies = [
     "pytest",
 ]
 
+[project.optional-dependencies]
+gpu = ["torch", "transformers"]   # neural phase (scripts/train_neural.py, tests/test_neural.py)
+
 [tool.uv]
 package = false

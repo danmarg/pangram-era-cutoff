@@ -98,3 +98,22 @@ def test_did_by_year_recovers_trend_and_null():
     assert lo > 0.05 and hi < 0.25                       # true slope 0.15 per year
     null = did_by_year(cal, old, {y: s(0) for y in (2018, 2019, 2020, 2021)}, n_boot=200)
     assert null["logodds"]["slope"][1] < 0 < null["logodds"]["slope"][2]
+
+
+def test_did_by_year_fpr_effect_and_null():
+    """FPR branch (the one that drives verdicts): planted tail effect in A only is recovered; no effect gives an interval around 0."""
+    from era_cutoff.analysis import did_by_year
+    rng = np.random.default_rng(5)
+    n = 20000
+    def s(extra_a=0.0):
+        a = rng.normal(0, 1, n); b = rng.normal(0, 1, n)
+        a[: int(extra_a * n)] += 3.0                    # a fraction of A's papers become clearly more AI-like
+        return {"A": a, "B": b}
+    cal, old = s(), s()
+    plant = did_by_year(cal, old, {2018: s(0.0), 2021: s(0.01)}, fpr=0.01, n_boot=300)["fpr"]
+    est, lo, hi = plant["by_year"][2021]
+    assert lo > 0 and 0.003 < est < 0.02 and plant["by_year"][2018][1] < 0 < plant["by_year"][2018][2]
+    null = did_by_year(cal, old, {2018: s(), 2021: s()}, fpr=0.01, n_boot=300)["fpr"]
+    assert null["by_year"][2021][1] < 0 < null["by_year"][2021][2]
+    one = did_by_year(cal, old, {2021: s()}, n_boot=50)           # a single year must not crash the slope
+    assert "slope" in one["fpr"]

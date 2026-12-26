@@ -1,0 +1,17 @@
+{
+ "arm": "L",
+ "rep": 3,
+ "mask": "off",
+ "out": "runs/L3_off",
+ "backbone": "answerdotai/ModernBERT-base",
+ "seed": 301,
+ "epochs": 2,
+ "batch_size": 16,
+ "max_pairs": null,
+ "max_test": null,
+ "tiny": false,
+ "splits_years": "data/splits_years20k/assignments.parquet",
+ "device": "auto",
+ "texts_file": "data/texts_bundle.parquet",
+ "train_pairs": 7934
+}

@@ -3,7 +3,7 @@
 Follows READING_RULES_REP13.md (committed before any test set was scored). One run per masking setting:
     python scripts/run_rep13.py --mask on     # primary
     python scripts/run_rep13.py --mask off    # secondary
-Outputs: data/results/scores_mask{on,off}.parquet, results_mask{on,off}.json
+Outputs: data/results/rep13_scores_mask{on,off}.parquet, rep13_results_mask{on,off}.json
 """
 import argparse, json, sys, time
 from pathlib import Path

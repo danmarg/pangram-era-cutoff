@@ -7,6 +7,7 @@ import numpy as np, pandas as pd
 from era_cutoff.pool import eligible
 from era_cutoff.splits import Config, Sampler, add_cells, reference_shares, validate
 
+if len(sys.argv) not in (1, 4): sys.exit('usage: build_splits_years.py [seed n_per_year outdir]')
 SEED, N, YEARS = (int(sys.argv[1]), int(sys.argv[2]), (2018, 2019, 2020, 2021)) if len(sys.argv) > 2 else (20260103, 10_000, (2018, 2019, 2020, 2021))
 OUTDIR = sys.argv[3] if len(sys.argv) > 3 else "data/splits_years"
 pool = eligible(pd.read_parquet("data/pool_all.parquet"))

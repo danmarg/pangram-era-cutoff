@@ -95,7 +95,7 @@ def main():
     done = set()
     for p in (OUT, REJ):
         if p.exists():
-            done |= {json.loads(l)["source_id"] for l in p.open() if l.strip()}
+            done |= {r["source_id"] for r in map(json.loads, filter(str.strip, p.open())) if "reason" in r or p == OUT}   # API errors (no "reason") are retried
     docs = docs[~docs.id.isin(done)]
     if args.trial:
         rng = np.random.default_rng(args.seed)

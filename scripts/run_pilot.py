@@ -16,11 +16,17 @@ from era_cutoff.texts import fetch_texts
 ap = argparse.ArgumentParser()
 ap.add_argument("--mask", choices=["on", "off"], required=True)
 ap.add_argument("--n-boot", type=int, default=2000)
+ap.add_argument("--exclude-updated", action="store_true", help="sensitivity: drop papers whose arXiv update_date is on/after 2022-11-01 from ALL sets (output files get a _clean suffix)")
 args = ap.parse_args()
 MASK = args.mask == "on"
 OUT = Path("data/results"); OUT.mkdir(parents=True, exist_ok=True)
 
 a = pd.read_parquet("data/splits/assignments.parquet")
+SUF = "_clean" if args.exclude_updated else ""
+if args.exclude_updated:
+    from era_cutoff.pool import CUTOFF
+    _p = pd.read_parquet("data/pool_all.parquet", columns=["id", "update_date"])
+    a = a[~a.id.isin(set(_p.id[_p.update_date >= CUTOFF]))]
 mirrors = {}
 for l in open("data/mirrors/fresh.jsonl"):
     r = json.loads(l); mirrors[r["source_id"]] = r["text"]          # one fresh mirror per document
@@ -67,7 +73,7 @@ rows = []
 for name, d in scores.items():
     for k, v in d.items():
         rows.append(pd.DataFrame({"model": name, "set": k, "pos": np.arange(len(v)), "score": v}))
-pd.concat(rows).to_parquet(OUT / f"scores_mask{args.mask}.parquet")
+pd.concat(rows).to_parquet(OUT / f"scores_mask{args.mask}{SUF}.parquet")
 
 
 def effect(x, y, fpr):
@@ -108,7 +114,7 @@ def clean(o):
     return o
 
 
-json.dump(clean(res), open(OUT / f"results_mask{args.mask}.json", "w"), indent=1)
+json.dump(clean(res), open(OUT / f"results_mask{args.mask}{SUF}.json", "w"), indent=1)
 print("\n=== FPR at 1% threshold (effect = [A(new)-A(old)] - [B(new)-B(old)]) ===")
 for r in (1, 2, 3):
     c = prim["A_vs_B"][r]["cells"]; e = ci[r]
