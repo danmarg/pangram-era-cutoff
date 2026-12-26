@@ -18,7 +18,8 @@ ap.add_argument("--backbone", default="answerdotai/ModernBERT-base"); ap.add_arg
 ap.add_argument("--epochs", type=int, default=2); ap.add_argument("--batch-size", type=int, default=16)
 ap.add_argument("--max-pairs", type=int, default=None, help="smoke tests only"); ap.add_argument("--max-test", type=int, default=None, help="smoke tests only")
 ap.add_argument("--tiny", action="store_true", help="tiny random encoder (CPU smoke test; uses the real tokenizer)")
-ap.add_argument("--splits-years", default="data/splits_years/assignments.parquet"); ap.add_argument("--device", default="auto")
+ap.add_argument("--splits-years", default="data/splits_years20k/assignments.parquet"); ap.add_argument("--device", default="auto")
+ap.add_argument("--texts-file", default="data/texts_bundle.parquet", help="id,text parquet from export_gpu_bundle.py; used if it exists, else data/raw")
 args = ap.parse_args()
 seed = args.seed if args.seed is not None else 100 * args.rep + (0 if args.arm == "E" else 1)     # recorded in run.json
 cfg = TrainConfig(backbone=args.backbone, seed=seed, epochs=args.epochs, batch_size=args.batch_size, device=args.device)
@@ -28,7 +29,10 @@ a = pd.read_parquet("data/splits/assignments.parquet"); y = pd.read_parquet(args
 mirrors = {}
 for l in open("data/mirrors/fresh.jsonl"):
     r = json.loads(l); mirrors[r["source_id"]] = r["text"]
-texts = fetch_texts("data/raw", pd.concat([a[["id", "year"]], y[["id", "year"]]]).drop_duplicates("id").set_index("id")["year"])
+if Path(args.texts_file).exists():
+    tb = pd.read_parquet(args.texts_file); texts = dict(zip(tb["id"], tb["text"]))
+else:
+    texts = fetch_texts("data/raw", pd.concat([a[["id", "year"]], y[["id", "year"]]]).drop_duplicates("id").set_index("id")["year"])
 role = "A" if args.arm == "E" else "B"
 ids = lambda r, rep: a[(a.role == r) & (a.replicate == rep)].sort_values("id").id.tolist()
 
