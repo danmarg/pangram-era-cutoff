@@ -1,5 +1,8 @@
 # Era-cutoff experiment: results note (CPU phase, arXiv abstracts, bag-of-words detector)
 
+> **How to read this note.** The neural (ModernBERT) experiment in Part 2 is the main result. The bag-of-words runs in Part 1 use a far simpler detector than Pangram (word and letter-group counts, no context) and are reported because they were planned and run first; they are not evidence about Pangram. See `README.md`.
+
+
 **Read this first.** A positive result here shows that this training recipe can create the bias. It does not show that
 Pangram has it. A null result from a small model does not clear Pangram. Everything below is about a TF-IDF + logistic
 regression detector on arXiv abstracts.

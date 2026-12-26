@@ -14,16 +14,20 @@ start to flag *newer* human writing as AI just because it looks unfamiliar.
 **What we did.** We can't wait for 2030, so we used the past. We trained pairs of detectors that differ only in which years of
 human text they saw: one that stopped at 2017, and a control that saw text up to 2021. Then we asked how often each wrongly
 flags human-written abstracts from the years after the early one's cutoff. Same data recipe, same size, field and length mix
-matched, three independent training samples, and every test written before ChatGPT. We tried two kinds of detector: a simple
-word-counting one, and a neural network (ModernBERT).
+matched, three independent training samples, and every test written before ChatGPT. Our main stand-in is a **neural network
+(ModernBERT)**, the same kind of model as modern detectors, though much smaller and trained on far less data than Pangram's.
+We also ran an **extremely simple word-counting detector** (bag-of-words). It is wildly simpler than Pangram: it only counts which
+words and letter groups appear, so it can't use context, and its mistakes are of a different kind. We include it only because
+we planned and reported it first, and it gives a rough sense of the effect size. **Don't read it as a weaker Pangram.**
 
 **What we found.**
-- The simple detector with the earlier cutoff does wrongly flag a bit more newer human text, about **2 to 3.5 extra false alarms
-  per 1,000 human abstracts** (at a setting where about 10 per 1,000 are flagged anyway). The effect is small and only
-  sometimes clearly distinguishable from zero. The detector's average "looks like AI" score drifts upward clearly with years since the cutoff.
-- The neural detector showed a smaller, less consistent effect, about **1 extra per 1,000** four years after the cutoff, with
-  statistical noise about as large as the effect. Under our pre-written rules, the main setting counts as "no practically
-  important effect" and the secondary setting as "inconclusive".
+- **Neural detector (the main result):** the early-cutoff model flagged about **1 extra human abstract per 1,000** four years
+  after its cutoff, with statistical noise about as large as the effect. Under our pre-written rules, the main setting counts
+  as "no practically important effect" and the secondary setting as "inconclusive". The effect did not clearly grow with the years.
+- **Word-counting detector (secondary, much simpler):** a bit larger, about **2 to 3.5 extra false alarms per 1,000** human
+  abstracts at a setting where about 10 per 1,000 are flagged anyway, and only sometimes clearly distinguishable from zero. Its
+  average "looks like AI" score drifted upward clearly with years since the cutoff. The neural model, in the same setup, showed a
+  smaller effect, so the simple model's numbers should not be taken as a guide to what a neural detector does.
 - Much of the drift we could see is *topic* change (the rise of machine-learning vocabulary), not a change in writing style.
 
 **What we can't say.** Whether Pangram itself has this problem. Pangram is a far bigger model trained on far more varied text
@@ -33,16 +37,23 @@ not an estimate, and is not a proven upper bound. It also can't capture people s
 which this design cannot measure.
 
 ## Results at a glance
+**Main result: the neural row.** The bag-of-words rows come from a much simpler kind of detector and are shown for completeness (see the caveat below the table).
+
 FPR effect = extra false-positive rate on newer human text for the early-cutoff model, relative to the control model's change
 over the same period, measured at the point where each model flags 1% of old human text. Percentage points; 95% intervals in
 parentheses; three independent training samples each. Full tables: [RESULTS.md](RESULTS.md).
 
 | Experiment | Early-cutoff model | Control | Test | Result (masking on) | Verdict |
 |---|---|---|---|---|---|
-| Pilot, bag-of-words | 2010-17 | 2014-21 | 2021 vs 2016-17 | +0.23 (-0.02, +0.49), +0.23 (-0.03, +0.46), +0.35 (+0.09, +0.61) | inconclusive |
-| Replication, bag-of-words | 2006-13 | 2010-17 | 2017 vs 2012-13 | -0.07 (-0.24, +0.30), +0.30 (+0.05, +0.50), +0.23 (-0.05, +0.47) | inconclusive |
-| Year-by-year, bag-of-words | 2010-17 | 2014-21 | 2018..2021 | 2021: +0.24 to +0.36; slopes +0.03 to +0.09 pp/yr | inconclusive |
-| Neural (ModernBERT) | 2010-17 | 2014-21 | 2018..2021 | 2021: +0.13 (-0.07, +0.39), +0.14 (-0.10, +0.38), +0.13 (-0.13, +0.37) | no practically important effect |
+| **Neural (ModernBERT), main** | 2010-17 | 2014-21 | 2018..2021 | 2021: +0.13 (-0.07, +0.39), +0.14 (-0.10, +0.38), +0.13 (-0.13, +0.37) | no practically important effect |
+| Pilot, bag-of-words (simple) | 2010-17 | 2014-21 | 2021 vs 2016-17 | +0.23 (-0.02, +0.49), +0.23 (-0.03, +0.46), +0.35 (+0.09, +0.61) | inconclusive |
+| Replication, bag-of-words (simple) | 2006-13 | 2010-17 | 2017 vs 2012-13 | -0.07 (-0.24, +0.30), +0.30 (+0.05, +0.50), +0.23 (-0.05, +0.47) | inconclusive |
+| Year-by-year, bag-of-words (simple) | 2010-17 | 2014-21 | 2018..2021 | 2021: +0.24 to +0.36; slopes +0.03 to +0.09 pp/yr | inconclusive |
+
+**Caveat on the bag-of-words rows.** That detector turns each abstract into counts of words and short letter sequences and fits a linear
+model. It has no sense of word order or context and is far simpler than Pangram (a large language-model-based classifier with
+many training stages), so how it reacts to vocabulary drift tells us little about how Pangram would. Its effects are not
+evidence about Pangram, and we did not use them in the Pangram scenario below.
 
 Masking off (the secondary setting) gave the same verdicts, except that the year-by-year bag-of-words run reads "no practically important trend" (by a hair) and the neural experiment reads "inconclusive": one
 2021 interval reaches +0.55 pp and one negative control (two models from the same recipe) differs by -0.29 pp, so differences
