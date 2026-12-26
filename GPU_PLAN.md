@@ -18,11 +18,11 @@ no mirrors needed) and report the log-odds effect alongside FPR.
   field/length matching, same mirrors (already generated; no API spend).
 - Tests: calibration + old 2016-17; per-year 2018, 2019, 2020, 2021 (2022 up to October only if downloaded; exploratory).
 - Measures: per-year DiD on FPR at 1% and 0.1%, standardised log-odds, slope vs year; negative control (E vs E').
-- Optional second cutoff (2013) for a dose-response check: only after the first result.
+- Second cutoff (2013): dropped by decision on 2026-12-26 (the BoW preview already covers dose-response; revisit only if the neural effect is clear).
 - Runs: 2 models x 2 masking x 3 training samples = 12 per backbone, as in CLAUDE.md.
 - Reading rules to be written and committed before any scoring, as for the pilot.
 
-## Backbone
+## Backbone (decided 2026-12-26: ModernBERT only, to keep cost down)
 Primary: upstream's ModernBERT-base fine-tune (149M encoder, mean-pooled binary head). It is the recipe we are replicating
 and costs least. Pangram 4 itself is a much larger causal open-weight MoE language model with adapters, token-level heads
 and 512-token windows (per its model card); an encoder cannot copy that. If budget allows, add one small causal LM with a
@@ -43,7 +43,9 @@ Unmeasured. Guess: one ModernBERT-base run (16,000 texts x 2 epochs, 512 tokens)
 the causal-LM backbone would cost several times more per run. First step after approval: rent a GPU for about an hour,
 time ONE run and report the measured time and the total before running the other 11.
 
-## Decisions needed from you
+## Status 2026-12-26: items 1-5 of the engineering list done (28b1749, plus reading rules, analysis script and 20k-per-year tests); GPU not yet rented.
+
+## Decisions needed from you (the first two are answered)
 1. Approve building the engineering items above (free, CPU only).
 2. Approve renting a GPU for the timing run, after I give the exact provider and price.
 3. Backbone: ModernBERT only, or ModernBERT plus one causal LM; and EmbeddingGemma-style encoders are an alternative choice.
