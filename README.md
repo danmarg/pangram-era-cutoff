@@ -1,84 +1,151 @@
 # Does an AI-text detector trained on old human writing over-flag newer human writing?
 
-An "era-cutoff" experiment. Everything here was run on arXiv abstracts with small stand-in detectors, **not on Pangram**.
+An "era-cutoff" experiment on arXiv abstracts, using small stand-in detectors. **It does not test Pangram or any commercial detector.**
 
-> **Read this first.** A positive result here would show only that this training recipe *can* create the bias. It would not show
-> that Pangram has it. A null result from a small model does not clear Pangram. Nothing in this repository measures Pangram.
+> **Bottom line.** In our tests, a detector trained only on older human writing wrongly flagged slightly more *newer* human writing,
+> but with a neural-network detector the extra was about **1 per 1,000 abstracts**, four years after its cutoff. That is small, and
+> too uncertain to tell apart from zero. A simpler word-counting detector showed a somewhat larger effect. None of this shows whether
+> Pangram has the problem, and a small test like this cannot clear it either.
 
-## TL;DR (plain language)
+**Contents:** [Plain-language summary](#plain-language-summary) · [Results at a glance](#results-at-a-glance) ·
+[Technical summary](#technical-summary) · [Pangram scenario](#illustrative-scenario-what-if-this-effect-applied-to-pangram) ·
+[Code review](#code-review-and-sensitivity-checks) · [Limitations](#limitations) · [Pre-registration](#pre-registration-chronology) ·
+[Reproduction notes](#reproduction-notes)
 
-**The worry.** AI-text detectors learn what "human writing" looks like from text written before some date (for Pangram, before
-about 2022, so that the human examples can't be AI-written). Language keeps changing. Critics say a detector frozen in time may
-start to flag *newer* human writing as AI just because it looks unfamiliar.
+---
 
-**What we did.** We can't wait for 2030, so we used the past. We trained pairs of detectors that differ only in which years of
-human text they saw: one that stopped at 2017, and a control that saw text up to 2021. Then we asked how often each wrongly
-flags human-written abstracts from the years after the early one's cutoff. Same data recipe, same size, field and length mix
-matched, three independent training samples, and every test written before ChatGPT. Our main stand-in is a **neural network
-(ModernBERT)**, the same kind of model as modern detectors, though much smaller and trained on far less data than Pangram's.
-We also ran an **extremely simple word-counting detector** (bag-of-words). It is wildly simpler than Pangram: it only counts which
-words and letter groups appear, so it can't use context, and its mistakes are of a different kind. We include it only because
-we planned and reported it first, and it gives a rough sense of the effect size. **Don't read it as a weaker Pangram.**
+## Plain-language summary
+
+**Why anyone cares.** AI-text detectors are used to judge whether a person wrote something themselves, for example a student essay
+or a job application. A detector learns what "human writing" looks like from examples. To be sure those examples really are human,
+detector makers use text written *before* AI chatbots became common (for Pangram, before about 2022). But language keeps changing.
+The worry is that a detector frozen in time may come to treat newer human writing as unfamiliar, and unfamiliar looks like "AI". If so,
+real people would be wrongly accused.
+
+**What we tested.** We can't wait for 2030 to find out, so we used the past as a stand-in for the future. We built pairs of detectors
+that are identical except for *which years of human writing they learned from*: an "early" one that learned only from text up to 2017,
+and a "control" that also saw text up to 2021. Then we showed both detectors human-written abstracts from later years (all written
+before ChatGPT, so they really are human) and counted how often each wrongly said "AI". If the early detector's false alarms rise
+more than the control's, the gap suggests the cutoff itself is causing trouble. We repeated everything with three independent
+training samples, matched subject and length across all sets, and wrote down how we'd judge the results *before* looking at them.
+
+We used two kinds of detector:
+- A **neural network** (the main result), the same general kind of model modern detectors use, though far smaller and trained on far less data.
+- An **extremely simple word-counting detector** (secondary). It only counts which words and letter groups appear, with no sense of context,
+  and is wildly simpler than Pangram. Please don't read it as a weaker Pangram. We report it because we planned and ran it first.
 
 **What we found.**
-- **Neural detector (the main result):** the early-cutoff model flagged about **1 extra human abstract per 1,000** four years
-  after its cutoff, with statistical noise about as large as the effect. Under our pre-written rules, the main setting counts
-  as "no practically important effect" and the secondary setting as "inconclusive". The effect did not clearly grow with the years.
-- **Word-counting detector (secondary, much simpler):** a bit larger, about **2 to 3.5 extra false alarms per 1,000** human
-  abstracts at a setting where about 10 per 1,000 are flagged anyway, and only sometimes clearly distinguishable from zero. Its
-  average "looks like AI" score drifted upward clearly with years since the cutoff. The neural model, in the same setup, showed a
-  smaller effect, so the simple model's numbers should not be taken as a guide to what a neural detector does.
-- Much of the drift we could see is *topic* change (the rise of machine-learning vocabulary), not a change in writing style.
+- **Neural detector:** four years after its cutoff, the early detector flagged about **1 extra human abstract per 1,000**. The
+  uncertainty was about as big as that, so we can't tell it from zero. By our pre-written rules: "no practically important effect" in
+  the main setting, "inconclusive" in the secondary one. The gap did not reliably grow as the years got further from the cutoff.
+- **Word-counting detector:** a somewhat larger effect, about **2 to 3.5 extra per 1,000**, only sometimes clearly distinguishable from
+  zero. Its average "looks like AI" score drifted upward steadily with distance from the cutoff.
+- **Much of the drift is about topic, not style.** The words pushing newer text toward "AI" were mostly machine-learning vocabulary
+  ("deep", "training", "neural"), because computer-science papers changed a lot over these years.
 
-**What we can't say.** Whether Pangram itself has this problem. Pangram is a far bigger model trained on far more varied text
-with its own corrections. As a purely illustrative what-if, we scaled our neural result onto Pangram 4's published error rate
-(0.0041% on web text): under two explicit assumptions it would rise to about 0.004-0.0075% (1x to 1.8x). That is a scenario,
-not an estimate, and is not a proven upper bound. It also can't capture people starting to write like chatbots after 2022,
-which this design cannot measure.
+**What this does not tell us.** Whether Pangram has the problem. Pangram is a much larger model, trained on much more varied text, and
+it may include corrections for this kind of drift that we can't see. We also can't measure people who have started to write like chatbots since
+2022. Section [Pangram scenario](#illustrative-scenario-what-if-this-effect-applied-to-pangram) shows a what-if calculation; it is
+illustrative, not an estimate.
+
+---
 
 ## Results at a glance
-**Main result: the neural row.** The bag-of-words rows come from a much simpler kind of detector and are shown for completeness (see the caveat below the table).
 
-FPR effect = extra false-positive rate on newer human text for the early-cutoff model, relative to the control model's change
-over the same period, measured at the point where each model flags 1% of old human text. Percentage points; 95% intervals in
-parentheses; three independent training samples each. Full tables: [RESULTS.md](RESULTS.md).
+**The metric.** Each detector is set so that it wrongly flags 1% of the *older* human abstracts (a "1% false-positive rate"). We then
+measure how much its false-alarm rate rises on *newer* human abstracts, and subtract the rise seen in the control detector (that
+removes the part of the rise that is just "newer text is harder"). Numbers below are that leftover, in percentage points (pp);
++0.1 pp means 1 extra false alarm per 1,000 human abstracts. Brackets are 95% confidence intervals; one result per independent training
+sample (three samples).
 
-| Experiment | Early-cutoff model | Control | Test | Result (masking on) | Verdict |
+| Experiment | Early model trained on | Control trained on | Tested on | Result, 3 samples (masking on) | Verdict |
 |---|---|---|---|---|---|
-| **Neural (ModernBERT), main** | 2010-17 | 2014-21 | 2018..2021 | 2021: +0.13 (-0.07, +0.39), +0.14 (-0.10, +0.38), +0.13 (-0.13, +0.37) | no practically important effect |
-| Pilot, bag-of-words (simple) | 2010-17 | 2014-21 | 2021 vs 2016-17 | +0.23 (-0.02, +0.49), +0.23 (-0.03, +0.46), +0.35 (+0.09, +0.61) | inconclusive |
-| Replication, bag-of-words (simple) | 2006-13 | 2010-17 | 2017 vs 2012-13 | -0.07 (-0.24, +0.30), +0.30 (+0.05, +0.50), +0.23 (-0.05, +0.47) | inconclusive |
-| Year-by-year, bag-of-words (simple) | 2010-17 | 2014-21 | 2018..2021 | 2021: +0.24 to +0.36; slopes +0.03 to +0.09 pp/yr | inconclusive |
+| **Neural (ModernBERT), main** | 2010-17 | 2014-21 | 2018 to 2021 (2021 shown), vs 2016-17 | +0.13 (-0.07, +0.39), +0.14 (-0.10, +0.38), +0.13 (-0.13, +0.37) | no practically important effect |
+| Pilot, word-counting | 2010-17 | 2014-21 | 2021, vs 2016-17 | +0.23 (-0.02, +0.49), +0.23 (-0.03, +0.46), +0.35 (+0.09, +0.61) | inconclusive |
+| Replication, word-counting | 2006-13 | 2010-17 | 2017, vs 2012-13 | -0.07 (-0.24, +0.30), +0.30 (+0.05, +0.50), +0.23 (-0.05, +0.47) | inconclusive |
+| Year-by-year, word-counting | 2010-17 | 2014-21 | 2018 to 2021 | 2021: +0.24 to +0.36; trend +0.03 to +0.09 pp per year | inconclusive |
 
-**Caveat on the bag-of-words rows.** That detector turns each abstract into counts of words and short letter sequences and fits a linear
-model. It has no sense of word order or context and is far simpler than Pangram (a large language-model-based classifier with
-many training stages), so how it reacts to vocabulary drift tells us little about how Pangram would. Its effects are not
-evidence about Pangram, and we did not use them in the Pangram scenario below.
+**What the verdicts mean** (rules fixed and committed before scoring): *cutoff effect* = the 95% interval is above zero in all three
+samples; *no practically important effect* = every interval lies within +/-0.5 pp and the controls behave; *inconclusive* = anything else.
+The neural experiment also needs the trend across years to be within +/-0.15 pp per year.
 
-Masking off (the secondary setting) gave the same verdicts, except that the year-by-year bag-of-words run reads "no practically important trend" (by a hair) and the neural experiment reads "inconclusive": one
-2021 interval reaches +0.55 pp and one negative control (two models from the same recipe) differs by -0.29 pp, so differences
-between training samples alone can be about as big as the effects. The positive control in the pilot (trained 2000-05) did not
-work (+0.25 pp, interval including zero), which means the pilot setup may be too weak to read a null.
+**Caveat on the word-counting rows.** That detector turns each abstract into counts of words and short letter sequences and fits a
+linear model. It cannot use word order or context and is far simpler than Pangram (a large language-model-based classifier trained in
+several stages), so how it reacts to vocabulary drift says little about Pangram. Its effects are not evidence about Pangram and were not
+used in the Pangram scenario.
 
-What the "verdicts" mean (written and committed before scoring, see "Pre-registration" below): a *cutoff effect* needs the 95%
-interval above zero in all three samples; *no practically important effect* needs every interval within +/-0.5 pp plus working
-controls; anything else is *inconclusive*.
+**Secondary setting.** Re-running with "digit masking" off (digits and years left visible; the main runs hide them so the model can't
+just read years) gave the same verdicts, except that the year-by-year word-counting run reads "no practically important trend" (by a
+hair) and the neural experiment reads **inconclusive**: one 2021 interval reaches +0.55 pp, and one negative control (two models
+from the *same* recipe) differs by -0.29 pp. That tells us differences between training samples alone can be about as big as the
+effects we measure. The pilot's positive control (a detector trained only on 2000-05 text, expected to show a larger effect) did not
+show one (+0.25 pp, interval including zero), so the pilot setup may be too weak to read a null result.
 
-## Design in brief
-- **Data.** arXiv abstracts 2000-2021 ([open-index/open-arxiv](https://huggingface.co/datasets/open-index/open-arxiv)). Papers with
-  any version created on or after 2022-11-01 are excluded; English only; 50-1,500 words.
-- **AI text.** One AI "mirror" per human abstract, written from the title only (upstream's "fresh" mode) by seven generator models
-  via OpenRouter, assigned round-robin, identical across arms. 65,030 mirrors, about 99% coverage of the documents that needed one.
-- **Matching.** Every training and test set uses the same field mix (physics, math, cs, other) and length bins, drawn per year,
-  so field and length can't pose as language drift. Held-out sets are disjoint from all training data and from each other.
-- **Detectors.** Bag-of-words: upstream Wizard Boxer's TF-IDF + logistic regression (word 1-2-grams and character 3-5-grams),
-  regularization chosen on a dev set. Neural: upstream's ModernBERT-base fine-tune (2 epochs, lr 3e-5). 8,000 human/AI pairs
-  per model. Thresholds are set on each model's own calibration set with no floor.
-- **Statistics.** Difference in differences, `[A(new)-A(old)] - [B(new)-B(old)]`, paired paper bootstrap (2,000 draws,
-  calibration resampled). Digit masking on is primary (it hides years) and off is secondary.
-- **Controls.** Positive: a model trained on 2000-05 (pilot only). Negative: two models from the same years but different samples.
-- Wizard Boxer's code and data are the upstream recipe ([benjamin-recht/wizard-boxer](https://github.com/benjamin-recht/wizard-boxer),
-  commit `5558cb86128446937cf6598e227ea4d23d478eb6`).
+Full tables, secondary measures and per-year numbers: [RESULTS.md](RESULTS.md).
+
+---
+
+## Technical summary
+
+### Naming
+Bag-of-words (BoW) arms are **A** (early cutoff) and **B** (control); neural arms are **E** (early) and **L** (late/control). "Replicate"
+means one of three independent training samples (disjoint documents), r = 1..3. "Old" test = the early model's last years; "new" = later years.
+
+### Data and splits
+- **Source.** arXiv abstracts 2000-2021 ([open-index/open-arxiv](https://huggingface.co/datasets/open-index/open-arxiv)). Eligibility: 50-1,500
+  words; English (share of common English function words at least 0.15); not withdrawn; no duplicate text hash or id; **no arXiv version
+  created on or after 2022-11-01**. Year = year of the shard (equals first-version year for 99.6-100% of papers). Eligible pool: 1,729,028 papers.
+- **Matching.** Every set is drawn per year with the same reference mix over 4 fields (physics, math, cs, other) x 4 length bins (word-count edges 104/143/190),
+  where the reference mix is the equal-year-weighted 2010-2021 average, using largest-remainder allocation and seeded shuffles. Field and length can't pose as drift
+  (raw data drift a lot: cs 1.5% in 2000 to 35% in 2021, median length 107 to 159 words).
+- **Sets (pilot).** Per model and replicate: 8,000 training pairs (1,000 per year) and 800 dev pairs (100 per year). Shared calibration, old-test and
+  new-test sets: 10,500 human abstracts each, disjoint from all training sets, from each other and across replicates. Replication: same sizes with
+  calibration/old 2012-13 and new 2017; B' is exactly the pilot's A (same documents), A' adds 2006-09 documents. Neural year tests: 20,000 abstracts per year 2018-2021.
+  `scripts/build_splits*.py` check year ranges, disjointness, text-hash duplicates and matched distributions (`era_cutoff/splits.py::validate`).
+- **AI text ("mirrors").** One AI abstract per human abstract, written from the title, field and target length only ("fresh" mode of the upstream recipe),
+  by seven generator models via OpenRouter assigned round-robin (identical across arms), temperature 0.7, providers pinned (see the roster in
+  `scripts/generate_mirrors_or.py`). 65,030 mirrors; 780 rejected (too short, truncated or non-English); about 99% coverage of documents that needed one. Pairs without a mirror are dropped, so arms differ by about 0.3% in size.
+- **Preprocessing (both classes).** Upstream's `normalize_text` (NFKC, quotes, optional digit masking) followed by an ASCII fold of typographic characters
+  (`era_cutoff/detector.py`), because some generators emit characters human abstracts don't.
+
+### Detectors
+- **BoW (A/B/P).** `TfidfVectorizer` word 1-2-grams (min_df 3) plus `char_wb` 3-5-grams (min_df 5), sublinear tf, no feature caps (about 192k features), logistic regression (lbfgs,
+  tol 1e-6) with C chosen from {0.3, 1, 3, 10, 30, 100} by dev AUC. Same recipe as upstream, minus its threshold floor. Deterministic: replicates differ by training sample, not seed.
+- **Neural (E/L).** `answerdotai/ModernBERT-base`, mean pooling, dropout 0.1, linear head, BCE loss, AdamW (lr 3e-5, weight decay 0.01), cosine schedule, batch 16, 2 epochs, max length 512, gradient clip 1.0,
+  fp16 autocast, all layers trained. Seeds `100*rep` (E) and `100*rep+1` (L). Dev AUC about 1.000. Checkpoints every 200 steps resume exactly (`tests/test_neural.py`).
+- **Scores** are raw log-odds (decision function / logits), no squashing.
+
+### Measures and statistics
+- **Threshold.** Each model's threshold is the order statistic of its raw scores on the human calibration set that gives the target false-positive rate (1% primary, 0.1% exploratory), with **no floor**
+  (upstream never returns below 0.5, which can silently break matched rates).
+- **Effect.** Difference in differences, `[A(new) - A(old)] - [B(new) - B(old)]`, on FPR at the model's own threshold. Exploratory: mean log-odds divided by the model's calibration SD.
+- **Intervals.** Paired paper bootstrap (2,000 draws), resampling calibration, old and new sets; A's and B's scores for the same paper stay paired. These capture test-set noise, not variation between training samples.
+- **Controls.** Positive: model trained on 2000-05 (pilot only, uneven by year because early cs is scarce). Negative: two models of the same arm trained on different samples (replication and neural: A'_i vs A'_j, E_i vs E_j).
+- **Trend (year-by-year and neural).** OLS slope of the per-year effect against year, same bootstrap.
+
+---
+
+## Illustrative scenario: what if this effect applied to Pangram?
+
+*Exploratory and illustrative; method fixed before the neural results were examined (`SCENARIO_METHOD.md`, `scripts/scenario.py`).*
+
+1. Take the neural experiment's relative effect at 2021 (four years after the early model's cutoff): ρ = [FPR_E(2021)/FPR_E(old)] / [FPR_L(2021)/FPR_L(old)] at the 1% threshold. Across the six neural runs ρ = 1.04 to 1.35, and the
+   95% interval includes 1.0 in five of six.
+2. Assume (a) yearly drift is roughly constant, so the effect scales as ρ^(g/4) for a gap of g years; and (b) Pangram corrects for drift, so a replica without corrections should overstate its bias.
+3. Multiply Pangram 4's published baseline false-positive rate, 0.0041% (about 1 in 24,000; 41 of 1,000,000 English FineWeb human documents, per its
+   [model card](https://www.pangram.com/research/model-card/pangram-4)), by ρ^(g/4).
+
+| Gap after cutoff | Scenario false-positive rate (range over six neural runs) |
+|---|---|
+| 1 year | 0.0041 to 0.0044% |
+| 2 years | 0.0042 to 0.0048% |
+| 4 years | 0.0043 to 0.0055% |
+| 8 years | 0.0044 to 0.0075% |
+
+This is **not an upper bound** and not an estimate of Pangram's bias. Assumption (b) is untested; the replica differs from Pangram in data, size, architecture and mining; arXiv drift is partly machine-learning topic drift that may differ elsewhere;
+Pangram may refresh its data; the calculation extrapolates from a 1% operating point to about 1 in 24,000; baselines are on different text (FineWeb vs arXiv); and nothing here measures human writing that has itself become more chatbot-like since 2022.
+
+---
 
 ## Code review and sensitivity checks
 A code review (high effort) ran over `era_cutoff/`, `scripts/` and `tests/` before publishing. Findings and what they mean for the results:
@@ -106,6 +173,7 @@ Conclusion of the review: **no finding invalidates the results.** The checks are
 - ASCII folding and the English filter were added after the first rules were committed and before any test set was scored.
 - The scenario numbers rest on two unverified assumptions and extrapolate from a 1% to about a 0.004% operating point.
 - Cannot measure human writing that has itself become more chatbot-like after 2022.
+- One domain (arXiv abstracts), one detector family per experiment, one cutoff for the neural runs.
 
 ## Pre-registration (chronology)
 Rules and design were committed before the corresponding scoring: [READING_RULES.md](READING_RULES.md) (`9648f9f`), pipeline freeze (`ff67099`),
@@ -121,44 +189,58 @@ Rules and design were committed before the corresponding scoring: [READING_RULES
 ## What is in the repository
 | Path | Contents |
 |---|---|
-| `era_cutoff/` | pool builder, split builder, detector, analysis (calibration, DiD bootstrap), neural trainer |
-| `scripts/` | one script per step (see below); `reproduce.sh` runs the CPU part |
+| `era_cutoff/` | pool builder, split builder, detector, analysis (calibration, difference-in-differences bootstrap), neural trainer |
+| `scripts/` | one script per step (see "Script map"); `reproduce.sh` runs the CPU part |
 | `tests/` | 29 tests: splits (no overlap, year ranges, matching), analysis (known effects recovered, nulls), normalization, neural resume |
-| `archive/splits/` | exact paper assignments for every set (pilot, replication, year sets) and manifests |
+| `archive/splits/` | exact paper assignments for every set (pilot, replication, year sets) and manifests (IDs only, no abstract text) |
 | `archive/mirrors/fresh.jsonl.gz` | all 65,030 generated AI mirrors; `rejected.jsonl` has the 780 rejections |
-| `archive/results/` | JSON results and raw scores for every bag-of-words run, sensitivity and scenario outputs |
+| `archive/results/` | JSON results and raw scores for every bag-of-words run, plus sensitivity and scenario outputs |
 | `archive/neural_runs/` | raw scores and `run.json` (seeds, config) for all 12 neural runs |
 | `READING_RULES*.md`, `SCENARIO_METHOD.md`, `GPU_PLAN.md` | pre-committed rules and plans; `RESULTS.md` has full tables; `CLAUDE.md` is the original brief |
-Not included: raw arXiv data and upstream's data (download), model weights (not saved for BoW; neural checkpoints were not kept).
+
+Not included: raw arXiv data and upstream's data (download them), and model weights (not kept).
 
 ## Environment
-- Python 3.12+ (we used 3.14.10 on NixOS; the GPU VM used 3.10 with `uv`). Pinned packages: `requirements.lock.txt` (`uv.lock` for the CPU part;
-  `uv sync --extra gpu` adds torch and transformers). On NixOS, `source env.sh` provides libstdc++ for compiled wheels; elsewhere it is a no-op apart from `PYTHONHASHSEED=0`.
-- Clone upstream at the pinned commit (not tracked here): `git clone https://github.com/benjamin-recht/wizard-boxer upstream && git -C upstream checkout 5558cb86128446937cf6598e227ea4d23d478eb6`. `era_cutoff/detector.py` imports `upstream/data_utils.py` (text normalization) and `scripts/generate_mirrors_or.py` imports upstream's mirror prompt.
-- Hardware used: CPU part on 4 cores / 7 GB RAM (peak about 1.9 GB per process, two ran at once); neural part on one NVIDIA L4 (24 GB) in a Google Cloud `g2-standard-4` VM (16 GB RAM, 50 GB disk; peak 10 GB GPU memory, 3 GB host RAM).
+- Python 3.12+ (we used 3.14.10 on NixOS; the GPU VM used 3.10 via `uv`). Packages are pinned in `uv.lock` (CPU part) and `requirements.lock.txt` (includes torch);
+  `uv sync --extra gpu` adds torch and transformers. On NixOS, `source env.sh` provides libstdc++ for compiled wheels; elsewhere it only sets `PYTHONHASHSEED=0`.
+- Clone upstream at the pinned commit (not tracked here): `git clone https://github.com/benjamin-recht/wizard-boxer upstream && git -C upstream checkout 5558cb86128446937cf6598e227ea4d23d478eb6`.
+  `era_cutoff/detector.py` imports `upstream/data_utils.py` (text normalization) and `scripts/generate_mirrors_or.py` imports upstream's mirror prompt.
+- Hardware used: CPU part on 4 cores / 7 GB RAM (peak about 1.9 GB per process); neural part on one NVIDIA L4 (24 GB) in a Google Cloud `g2-standard-4` VM
+  (16 GB RAM, 50 GB disk; peak about 10 GB GPU memory and 3 GB host RAM).
 
-## Quick path: re-run the analyses from archived outputs (minutes, no downloads)
+## Quick path: recompute the neural effects and the scenario from the archive (minutes, no data download)
 ```
 uv sync && source env.sh
-bash scripts/restore_archive.sh      # copies splits + mirrors into data/
+python scripts/analyze_neural.py --mask on  --runs archive/neural_runs     # writes data/results/neural_results_maskon.json
+python scripts/analyze_neural.py --mask off --runs archive/neural_runs
+python scripts/scenario.py archive/neural_runs                             # writes data/results/scenario.json
 ```
-Archived raw scores let you recompute every effect without retraining: `did_effect` / `did_by_year` in `era_cutoff/analysis.py`,
-`scripts/scenario.py` and `scripts/sensitivity_update_date.py` read score files (the neural ones from `runs/<name>/scores.parquet`: copy `archive/neural_runs/*` to `runs/`).
+`archive/results/*.json` holds the computed results of the bag-of-words runs and `archive/results/*scores*.parquet` their raw scores; there is no standalone script for recomputing those effects
+(the logic is in `scripts/run_pilot.py`, `run_rep13.py` and `run_years.py`, which retrain). `scripts/sensitivity_update_date.py` needs the eligible-paper index, which needs the raw arXiv data (next section).
 
-## Full path (CPU part)
-1. `python scripts/download_data.py` (open-arxiv 2000-2021, about 0.9 GB).
-2. `bash scripts/restore_archive.sh` to use the archived mirrors (recommended). To regenerate instead: put `OPENROUTER_KEY=...` in `.env` (never commit it) and run `python scripts/generate_mirrors_or.py --all --budget 12 --workers 64` once per splits file (`--splits data/splits_rep13/assignments.parquet` for the replication). Cost was about $13 for 65,000 mirrors; models and provider pins are listed at the top of that script and may change over time, so regenerated mirrors will differ.
-3. `bash scripts/reproduce.sh` (about 1-1.5 h): tests, eligible-paper index, all four split builders (fixed seeds 20260101-04), pilot, replication and year-by-year runs for both masking settings, top features.
-Outputs go to `data/results/`; compare with `archive/results/`. Bag-of-words training is deterministic, so the three replicates differ by training sample (which documents), not by seed.
+## Full path, CPU part (about 1-1.5 hours)
+1. `python scripts/download_data.py` (open-arxiv 2000-2021, about 0.9 GB into `data/raw`).
+2. `bash scripts/restore_archive.sh` copies the archived splits and mirrors into `data/` (recommended). To regenerate mirrors instead: put `OPENROUTER_KEY=...` in `.env` (never commit it) and run
+   `python scripts/generate_mirrors_or.py --all --budget 12 --workers 64` once per splits file (`--splits data/splits_rep13/assignments.parquet` for the replication). The original run cost about $13 for 65,000 mirrors.
+   Models and provider pins may change over time, so regenerated mirrors will differ and results will shift accordingly.
+3. `bash scripts/reproduce.sh`: tests, eligible-paper index, the four split builders (seeds 20260101-04), pilot, replication and year-by-year runs for both masking settings, top features.
+Outputs go to `data/results/`; compare with `archive/results/`. BoW training is deterministic, so a re-run should match to numerical precision on the same platform; we did not test other platforms.
 
-## Neural runs (GPU, about $4-5 and 4.4 hours)
+## Neural runs (GPU, about 4.4 hours and roughly $4-5 on one L4)
 1. Locally: `python scripts/export_gpu_bundle.py` builds `data/gpu_bundle` (about 126 MB: abstracts for the needed ids, mirrors for training pairs, assignments).
-2. On the GPU machine: copy the repo (`git archive`), `upstream/data_utils.py` and the bundle contents into `data/`; `uv venv --python 3.10 .venv`; install torch (CUDA wheel matching the driver, we used cu128), `transformers`, `scikit-learn`, `pandas`, `pyarrow`, `numpy`.
-3. `nohup bash scripts/neural_queue.sh &` runs the 12 runs (E = early cutoff 2010-17, L = control 2014-21, 3 samples, masking on/off). Seeds are `100*rep` (E) and `100*rep+1` (L), recorded in each `run.json`. Runs checkpoint every 200 steps and resume exactly (data order and dropout depend only on seed and step; `tests/test_neural.py` checks this). One run: about 11 min training, 10 min scoring.
-4. `bash scripts/sync_runs.sh` (edit the SSH host alias) pulls `runs/*/scores.parquet` back; then `python scripts/analyze_neural.py --mask on|off`, `python scripts/scenario.py`, `python scripts/sensitivity_update_date.py`. GPU nondeterminism means a re-run's logits may differ slightly from the archived ones; we did not test bitwise reproducibility.
+2. On the GPU machine: copy the repo (`git archive`), `upstream/data_utils.py` and the bundle contents into `data/`; `uv venv --python 3.10 .venv`; install torch (CUDA wheel matching the driver; we used cu128), `transformers`, `scikit-learn`, `pandas`, `pyarrow`, `numpy`.
+3. `nohup bash scripts/neural_queue.sh &` runs the 12 runs (E and L, 3 samples, masking on/off), one after another: about 11 min training plus 10 min scoring each. Runs checkpoint every 200 steps and resume exactly.
+4. `bash scripts/sync_runs.sh` (edit the SSH host alias) pulls `runs/*/scores.parquet` back; then run the three commands from the quick path with `runs` in place of `archive/neural_runs` and `python scripts/sensitivity_update_date.py`.
+GPU nondeterminism means a re-run's logits may differ slightly from the archived ones; we did not test bitwise reproducibility.
 
 ## Script map
-`rebuild_pool.py` (eligible index) - `build_splits*.py` (matched splits; the `_rep13` and `_years` builders exclude papers used earlier) - `generate_mirrors_or.py` (OpenRouter mirrors, resumable, budget-capped) - `run_pilot.py`, `run_rep13.py`, `run_years.py` (BoW models, scores, effects, verdicts) - `top_features.py` (feature attribution) - `train_neural.py`, `neural_queue.sh`, `analyze_neural.py` (neural) - `scenario.py`, `sensitivity_update_date.py` (exploratory) - `verify_arxiv.py`, `verify_mirrors.py`, `explore_pool.py`, `smoke_test.py`, `measure_memory.py` (checks done along the way).
+`rebuild_pool.py` (eligible index) - `build_splits*.py` (matched splits; the `_rep13` and `_years` builders exclude papers used earlier) - `generate_mirrors_or.py` (OpenRouter mirrors, resumable, budget-capped) -
+`run_pilot.py`, `run_rep13.py`, `run_years.py` (BoW models, scores, effects, verdicts) - `top_features.py` (feature attribution) - `train_neural.py`, `neural_queue.sh`, `analyze_neural.py` (neural) -
+`scenario.py`, `sensitivity_update_date.py` (exploratory) - `verify_arxiv.py`, `verify_mirrors.py`, `explore_pool.py`, `smoke_test.py`, `measure_memory.py` (checks done along the way).
 
 ## Seeds and fixed choices
-Split seeds 20260101 (pilot), 20260102 (replication), 20260103 (BoW year sets), 20260104 (neural year sets). Bootstrap seed 0, 2,000 draws (1,000 in the sensitivity script). Logistic regression `random_state=1337` (irrelevant: deterministic solver). Mirror generation: temperature 0.7, round-robin over seven generators, provider pins in the script.
+Split seeds 20260101 (pilot), 20260102 (replication), 20260103 (BoW year sets), 20260104 (neural year sets). Bootstrap seed 0, 2,000 draws (1,000 in the sensitivity script). Logistic regression `random_state=1337`
+(irrelevant for a deterministic solver). Mirror generation: temperature 0.7, round-robin over seven generators, provider pins in the script.
+
+## License
+MIT (see `LICENSE`). Upstream Wizard Boxer is MIT. The arXiv abstracts are not redistributed here; the AI mirrors are LLM outputs generated from public arXiv titles.

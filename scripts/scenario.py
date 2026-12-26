@@ -1,4 +1,4 @@
-"""Scenario extrapolation per SCENARIO_METHOD.md (exploratory, illustrative). Usage: python scripts/scenario.py
+"""Scenario extrapolation per SCENARIO_METHOD.md (exploratory, illustrative). Usage: python scripts/scenario.py [runs_dir]   (default runs; the archived scores are in archive/neural_runs)
 rho = [FPR_E(2021)/FPR_E(old)] / [FPR_L(2021)/FPR_L(old)] at the 1% calibration threshold; scenario FPR = 0.0041% * rho**(g/4)."""
 import json, sys
 from pathlib import Path
@@ -8,11 +8,13 @@ from era_cutoff.analysis import calibrate_threshold
 
 BASE = 0.0041e-2           # Pangram 4 model card: 41 / 1,000,000 English FineWeb human docs
 GAPS = (1, 2, 4, 8); NB = 2000
+RUNS = sys.argv[1] if len(sys.argv) > 1 else "runs"
+Path("data/results").mkdir(parents=True, exist_ok=True)
 out = {"rho": {}, "scenario": {}}
 rng = np.random.default_rng(0)
 for mask in ("on", "off"):
     for r in (1, 2, 3):
-        S = {a: pd.read_parquet(f"runs/{a}{r}_{mask}/scores.parquet") for a in "EL"}
+        S = {a: pd.read_parquet(f"{RUNS}/{a}{r}_{mask}/scores.parquet") for a in "EL"}
         g = lambda a, k: S[a][S[a].set == k].sort_values("id").score.to_numpy()
         cal, old, new = ({a: g(a, k) for a in "EL"} for k in ("calib", "old_test", "2021"))
 
